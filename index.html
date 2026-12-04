@@ -5,68 +5,86 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
-    <title>MPG → MP4 無劣化変換</title>
+    <title>動画変換ツール</title>
     <style>
       :root {
-        --bg: #101012;
-        --panel: #1a1a1e;
-        --panel-2: #222227;
-        --border: #303036;
-        --text: #f2f2f0;
-        --muted: #a7a7ad;
-        --accent: #e5484d;
-        --accent-press: #c93a3f;
-        --ok: #3fb96f;
-        --warn: #e8a33d;
+        --bg: #0a0a0d;
+        --panel: rgba(255,255,255,.045);
+        --panel-2: rgba(255,255,255,.08);
+        --border: rgba(255,255,255,.09);
+        --text: #f5f4f2;
+        --muted: #a3a3ab;
+        --accent: #ff5147;
+        --accent-2: #ff8a3d;
+        --grad: linear-gradient(120deg, var(--accent-2), var(--accent));
+        --ok: #43c06e;
+        --warn: #eda93f;
         --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
       body {
-        background: var(--bg);
+        background:
+          radial-gradient(640px 320px at 50% -80px, rgba(255,99,60,.16), rgba(255,99,60,0) 70%),
+          var(--bg);
         color: var(--text);
         font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
         line-height: 1.6;
         -webkit-text-size-adjust: 100%;
+        min-height: 100vh;
       }
       main {
-        max-width: 720px;
+        max-width: 680px;
         margin: 0 auto;
-        padding: 20px 16px 48px;
+        padding: 34px 18px 56px;
       }
-      h1 {
-        font-size: 24px;
-        line-height: 1.3;
-        margin: 8px 0 6px;
-        letter-spacing: 0.01em;
-      }
-      .lead { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+      @keyframes panelIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+      @keyframes pulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+
+      /* ---------- hero ---------- */
+      .hero { text-align: center; margin-bottom: 26px; animation: panelIn .5s ease both; }
+      .brand-sub { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .42em; text-indent: .42em; color: var(--accent-2); }
+      h1 { font-size: 30px; line-height: 1.25; margin: 0 0 10px; font-weight: 800; letter-spacing: .02em; }
+      .lead { color: var(--muted); font-size: 14px; margin: 0 auto; max-width: 32em; }
       .lead strong { color: var(--text); font-weight: 600; }
+      .steps { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 20px 0 0; padding: 0; list-style: none; }
+      .steps li { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--muted); }
+      .steps .n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 11px; }
+      .steps .arr { color: #5c5c63; }
+      .engine-status { font-size: 11px; color: var(--muted); margin: 14px 2px 0; font-family: var(--mono); text-align: center; }
+      .engine-status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 7px; vertical-align: 1px; animation: pulse 2.2s ease-in-out infinite; }
 
       /* ---------- drop zone ---------- */
       .drop {
-        border: 1.5px dashed var(--border);
-        border-radius: 10px;
-        background: var(--panel);
-        padding: 28px 16px;
+        position: relative;
+        border: 1.5px dashed rgba(255,110,80,.4);
+        border-radius: 24px;
+        background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+        padding: 38px 18px 30px;
         text-align: center;
-        transition: border-color .15s, background .15s;
+        transition: transform .25s ease, border-color .2s ease, box-shadow .25s ease;
+        animation: panelIn .5s .05s ease both;
       }
-      .drop.dragging { border-color: var(--accent); background: var(--panel-2); }
-      .drop .big { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
-      .drop .small { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+      .drop.dragging { border-color: var(--accent); transform: scale(1.02); box-shadow: 0 0 0 5px rgba(255,81,71,.14), 0 18px 44px rgba(0,0,0,.45); }
+      .drop .dz-icon { width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 50%; background: rgba(255,110,80,.12); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+      .drop .dz-icon svg { width: 28px; height: 28px; stroke: var(--accent-2); pointer-events: none; }
+      .drop .big { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
+      .drop .small { color: var(--muted); font-size: 12.5px; margin: 0 0 20px; font-family: var(--mono); letter-spacing: .02em; }
+      /* The input itself is never shown: it is operated exclusively
+         through the <label for="fileInput"> button (and the drop-zone
+         click), whose native activation opens the picker on iOS. */
       .drop input[type="file"] { display: none; }
 
       /* ---------- buttons ---------- */
       button, .btn {
-        min-height: 48px;
-        border-radius: 8px;
+        min-height: 52px;
+        border-radius: 14px;
         border: 1px solid var(--border);
         background: var(--panel-2);
         color: var(--text);
         font-size: 15px;
-        font-weight: 600;
-        padding: 10px 18px;
+        font-weight: 700;
+        padding: 10px 20px;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
@@ -75,36 +93,40 @@
         text-decoration: none;
         font-family: inherit;
         -webkit-tap-highlight-color: transparent;
+        transition: transform .12s ease, filter .15s ease, background .15s ease;
       }
-      button:active { opacity: .85; }
+      button:active, .btn:active { transform: scale(.97); }
+      @media (hover: hover) { button:hover, .btn:hover { filter: brightness(1.12); } }
       button:disabled { opacity: .4; cursor: not-allowed; }
-      .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-      .btn-primary:active { background: var(--accent-press); }
+      .btn small { font-size: 11px; font-weight: 600; opacity: .78; }
+      .btn-primary { background: var(--grad); border: none; color: #fff; box-shadow: 0 8px 24px rgba(255,81,71,.28); }
       .btn-block { width: 100%; }
       .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
       .btn-row > * { flex: 1 1 150px; }
 
       /* ---------- panels ---------- */
       section.panel {
-        background: var(--panel);
+        background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.028));
         border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 16px;
+        border-radius: 20px;
+        padding: 20px;
         margin-top: 16px;
+        animation: panelIn .45s ease both;
       }
-      section.panel h2 { font-size: 15px; margin: 0 0 10px; }
+      section.panel h2 { font-size: 16px; margin: 0 0 12px; font-weight: 700; }
       .hidden { display: none !important; }
 
       table.info { width: 100%; border-collapse: collapse; font-size: 14px; }
       table.info th, table.info td {
         text-align: left;
         vertical-align: top;
-        padding: 6px 0;
-        border-bottom: 1px solid var(--border);
+        padding: 8px 0;
+        border-bottom: 1px solid rgba(255,255,255,.06);
         word-break: break-all;
       }
       table.info tr:last-child th, table.info tr:last-child td { border-bottom: none; }
-      table.info th { color: var(--muted); font-weight: 500; width: 7.5em; padding-right: 10px; white-space: nowrap; }
+      table.info th { color: var(--muted); font-weight: 500; font-size: 12.5px; width: 7em; padding-right: 12px; padding-top: 10px; white-space: nowrap; }
+      #infoName { font-weight: 600; }
       .mono { font-family: var(--mono); font-size: 13px; }
 
       .chip {
@@ -116,62 +138,90 @@
         line-height: 1.7;
         vertical-align: middle;
       }
-      .chip-copy { background: rgba(63,185,111,.16); color: var(--ok); }
-      .chip-lossless { background: rgba(232,163,61,.16); color: var(--warn); }
+      .chip-copy { background: rgba(67,192,110,.16); color: var(--ok); }
+      .chip-lossless { background: rgba(237,169,63,.16); color: var(--warn); }
       .plan-detail { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
       .plan-detail b { color: var(--text); }
 
+      details.more { margin-top: 6px; }
+      details.more summary { cursor: pointer; font-size: 12.5px; color: var(--muted); padding: 4px 0; -webkit-tap-highlight-color: transparent; }
+      details.about { margin-top: 26px; border: 1px solid var(--border); border-radius: 16px; padding: 4px 16px 10px; background: var(--panel); animation: panelIn .5s .1s ease both; }
+      details.about summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); padding: 10px 0 4px; -webkit-tap-highlight-color: transparent; }
+      details.about ul { margin: 6px 0 8px; padding-left: 1.2em; font-size: 12.5px; color: var(--muted); }
+      details.about li { margin: 4px 0; }
+
       /* ---------- progress ---------- */
       .bar {
-        height: 10px;
-        background: var(--panel-2);
+        height: 12px;
+        background: rgba(255,255,255,.08);
         border-radius: 999px;
         overflow: hidden;
-        margin: 12px 0 8px;
+        margin: 14px 0 10px;
       }
       .bar > div {
         height: 100%;
         width: 0%;
-        background: var(--accent);
+        background: var(--grad);
         border-radius: 999px;
         transition: width .2s linear;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 0 12px rgba(255,110,80,.45);
       }
-      .status { font-size: 14px; margin: 0; }
-      .status-sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; font-family: var(--mono); }
+      .bar > div::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.35) 50%, transparent 80%);
+        transform: translateX(-100%);
+        animation: shimmer 1.5s ease-in-out infinite;
+      }
+      @keyframes shimmer { to { transform: translateX(100%); } }
+      .status { font-size: 14px; font-weight: 600; margin: 0; }
+      .status-sub { font-size: 12px; color: var(--muted); margin: 3px 0 0; font-family: var(--mono); }
 
       .error {
-        background: rgba(229,72,77,.12);
-        border: 1px solid rgba(229,72,77,.5);
-        color: #ffb3b5;
-        border-radius: 10px;
+        background: rgba(255,81,71,.1);
+        border: 1px solid rgba(255,81,71,.45);
+        color: #ffb4ae;
+        border-radius: 14px;
         padding: 12px 14px;
-        font-size: 14px;
+        font-size: 13.5px;
         margin-top: 16px;
         white-space: pre-wrap;
         word-break: break-word;
+        animation: panelIn .3s ease both;
       }
+
+      /* ---------- result ---------- */
+      .done-head { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 8px; }
+      .done-head h2 { margin: 0; font-size: 18px; }
+      .done-mark { width: 64px; height: 64px; margin-bottom: 10px; }
+      .done-mark circle { fill: none; stroke: var(--ok); stroke-width: 2.4; stroke-dasharray: 151; stroke-dashoffset: 151; animation: draw .7s .1s ease forwards; }
+      .done-mark path { fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw .45s .6s ease forwards; }
+      @keyframes draw { to { stroke-dashoffset: 0; } }
 
       video.preview {
         width: 100%;
         max-height: 60vh;
         background: #000;
-        border-radius: 8px;
+        border-radius: 14px;
         display: block;
         margin-bottom: 14px;
       }
       .preview-error {
-        background: rgba(232,163,61,.12);
-        border: 1px solid rgba(232,163,61,.5);
+        background: rgba(237,169,63,.12);
+        border: 1px solid rgba(237,169,63,.5);
         color: #ffd9a0;
-        border-radius: 10px;
+        border-radius: 14px;
         padding: 10px 12px;
         font-size: 13px;
         margin: 0 0 14px;
       }
       select.quality {
         width: 100%;
-        min-height: 48px;
-        border-radius: 8px;
+        min-height: 52px;
+        border-radius: 14px;
         border: 1px solid var(--border);
         background: var(--panel-2);
         color: var(--text);
@@ -180,54 +230,72 @@
         padding: 10px 12px;
         font-family: inherit;
       }
-      .mode-picker { margin-top: 14px; }
+      .mode-picker { margin-top: 16px; }
       .mode-picker label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
-
-      .notes { margin-top: 24px; font-size: 13px; color: var(--muted); }
-      .notes ul { margin: 0; padding-left: 1.2em; }
-      .notes li { margin: 4px 0; }
 
       .large-note { color: var(--warn); font-weight: 600; }
       .extreme-note { color: var(--warn); font-size: 13px; margin: 4px 0 0; }
 
-      .part-item { border-top: 1px solid var(--border); padding: 14px 0 4px; }
+      .part-item { border-top: 1px solid rgba(255,255,255,.06); padding: 14px 0 4px; }
       .part-item:first-child { border-top: none; padding-top: 4px; }
       .part-name { font-size: 14px; font-weight: 600; margin: 0 0 2px; word-break: break-all; }
       .part-meta { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
-      .parts-backup { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 12px; }
+      .parts-backup { margin-top: 18px; border-top: 1px solid rgba(255,255,255,.06); padding-top: 12px; }
       .parts-backup summary { font-size: 13px; color: var(--muted); cursor: pointer; padding: 6px 0; }
       .part-item.compact { padding: 10px 0 2px; }
       .part-item.compact .btn-row > * { flex: 1 1 120px; min-height: 40px; font-size: 13px; }
 
       @media (max-width: 480px) {
-        h1 { font-size: 21px; }
-        main { padding: 14px 12px 40px; }
+        h1 { font-size: 26px; }
+        main { padding: 24px 14px 44px; }
         table.info th { width: 6.2em; }
+        section.panel { padding: 16px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
       }
     </style>
   </head>
   <body>
     <main>
-      <h1>MPG → MP4 無劣化変換</h1>
-      <p class="lead">
-        .mpg / .mpeg 動画を iPhone・iPad で再生できる MP4 に変換します。
-        中身が再生可能なコーデックなら<strong>そのままコピー(最速・完全無劣化)</strong>、MPEG-1/2 の場合は
-        標準の<strong>再生優先モード(H.264 Highプロファイル + AAC)</strong>で、見た目では判別できない画質のまま
-        iPhoneで確実に再生できる形式に変換します。解像度・フレームレートは変更しません。
-        数学的に完全な無劣化(CRF 0)が必要な場合は、解析後に「完全無劣化(保管用)」も選べます。
-      </p>
+      <header class="hero">
+        <p class="brand-sub">VIDEO CONVERTER</p>
+        <h1>動画変換ツール</h1>
+        <p class="lead">.mpg / .ts などの動画を、iPhone・iPad で再生できる MP4 に変換。コピー可能な素材は<strong>無劣化・最速</strong>です。</p>
+        <ol class="steps">
+          <li><span class="n">1</span>Select</li><li class="arr">→</li>
+          <li><span class="n">2</span>Analyze</li><li class="arr">→</li>
+          <li><span class="n">3</span>Convert</li><li class="arr">→</li>
+          <li><span class="n">4</span>Save</li>
+        </ol>
+      </header>
 
       <!-- file select -->
       <div class="drop" id="drop">
-        <p class="big">ファイルを選ぶ / ここにドロップ</p>
-        <p class="small">対応形式: .mpg / .mpeg / .vob / .m2v</p>
-        <button type="button" class="btn-primary" id="pickBtn">ファイルを選択</button>
-        <input type="file" id="fileInput" accept=".mpg,.mpeg,.vob,.m2v,video/mpeg,video/mp2t" />
+        <div class="dz-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M6 10l6-6 6 6"/><path d="M4 20h16"/></svg>
+        </div>
+        <p class="big">ファイルをドロップ</p>
+        <p class="small">MPG / MPEG / VOB / M2V / TS / M2TS / MTS → MP4</p>
+        <label class="btn btn-primary" id="pickBtn" for="fileInput">Select <small>ファイルを選択</small></label>
+        <!-- No accept attribute on purpose: on iPhone / iPad, Safari and
+             in-app WebViews grey out .ts files in the Files picker
+             whenever an accept filter is present — the UTI / MIME
+             mapping for downloaded .ts files is unreliable, so they
+             showed up untappable even though .ts was listed. With no
+             filter every file can be selected, and selectFile() in JS
+             validates the extension instead, rejecting unsupported
+             files with an explicit message. The picker is opened via
+             this <label for> (native activation), which is the most
+             reliable way to open it on iOS. -->
+        <input type="file" id="fileInput" />
       </div>
+
+      <p class="engine-status" id="engineStatus" role="status">変換エンジン: 読み込み中…</p>
 
       <!-- OPFS backup of the previous result (survives a crash) -->
       <section class="panel hidden" id="backupPanel">
-        <h2>前回の変換結果が残っています</h2>
+        <h2>前回の変換結果</h2>
         <p class="plan-detail" id="backupInfo" style="margin:0 0 12px"></p>
         <div class="btn-row">
           <button type="button" class="btn-primary" id="restoreBtn">復元する</button>
@@ -237,28 +305,27 @@
 
       <!-- file info + plan -->
       <section class="panel hidden" id="infoPanel">
-        <h2>選択中のファイル</h2>
         <table class="info">
           <tr><th>ファイル名</th><td id="infoName">—</td></tr>
           <tr><th>サイズ</th><td id="infoSize">—</td></tr>
-          <tr id="rowLarge" class="hidden"><th>大きいファイル</th><td><span class="large-note">大きいため分割して変換し、1本に連結します</span><p class="extreme-note hidden" id="extremeWarn">このサイズはこの端末では変換できない可能性があります</p></td></tr>
+          <tr id="rowLarge" class="hidden"><th>大きいファイル</th><td><span class="large-note">分割して変換し、1本に連結します</span><p class="extreme-note hidden" id="extremeWarn">このサイズはこの端末では変換できない可能性があります</p></td></tr>
           <tr id="rowDuration" class="hidden"><th>長さ</th><td id="infoDuration">—</td></tr>
           <tr id="rowVideo" class="hidden"><th>映像</th><td><span class="mono" id="infoVideo">—</span> <span id="infoVideoPlan"></span></td></tr>
           <tr id="rowAudio" class="hidden"><th>音声</th><td><span class="mono" id="infoAudio">—</span> <span id="infoAudioPlan"></span></td></tr>
-          <tr id="rowMode" class="hidden"><th>変換方法</th><td><span id="infoMode"></span><p class="plan-detail" id="infoModeDetail"></p></td></tr>
+          <tr id="rowMode" class="hidden"><th>変換方法</th><td><span id="infoMode"></span><details class="more"><summary>詳細</summary><p class="plan-detail" id="infoModeDetail"></p></details></td></tr>
         </table>
         <div class="mode-picker hidden" id="modePicker">
-          <label for="qualitySelect">画質モード(コピーで済む素材では使いません)</label>
+          <label for="qualitySelect">画質モード</label>
           <select class="quality" id="qualitySelect">
-            <option value="playable" selected>再生優先(推奨)— iPhoneで再生できる形式に変換</option>
-            <option value="lossless">完全無劣化(保管用)— CRF 0 + ALAC</option>
+            <option value="playable" selected>再生優先（推奨）</option>
+            <option value="lossless">完全無劣化（保管用）</option>
           </select>
-          <p class="plan-detail" id="qualityNote"></p>
+          <details class="more"><summary>画質モードについて</summary><p class="plan-detail" id="qualityNote"></p></details>
         </div>
-        <div style="margin-top:14px" class="btn-row">
-          <button type="button" class="btn-primary" id="probeBtn">コーデックを解析する</button>
-          <button type="button" class="btn-primary hidden" id="convertBtn">変換を開始する</button>
-          <button type="button" id="resetBtn">やめる</button>
+        <div style="margin-top:16px" class="btn-row">
+          <button type="button" class="btn-primary" id="probeBtn">Analyze</button>
+          <button type="button" class="btn-primary hidden" id="convertBtn">Convert <small>変換</small></button>
+          <button type="button" id="resetBtn">Reset</button>
         </div>
       </section>
 
@@ -269,18 +336,21 @@
         <p class="status" id="statusText">準備中…</p>
         <p class="status-sub" id="statusSub"></p>
         <div style="margin-top:14px">
-          <button type="button" id="cancelBtn" class="btn-block">キャンセル</button>
+          <button type="button" id="cancelBtn" class="btn-block">Cancel</button>
         </div>
       </section>
 
       <!-- result -->
       <section class="panel hidden" id="resultPanel">
-        <h2>変換が完了しました</h2>
+        <div class="done-head">
+          <svg class="done-mark" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
+          <h2>変換完了</h2>
+        </div>
         <div id="singleResult">
-          <button type="button" id="previewLoadBtn" class="btn-block hidden" style="margin-bottom:10px">タップでプレビューを表示</button>
-          <p class="plan-detail hidden" id="previewSkippedNote" style="margin:0 0 14px">大きいファイル(1GB超)のため、プレビューは自動で読み込みません。先に下のボタンで保存してください。プレビューが必要な時だけ上のボタンを押してください。</p>
+          <button type="button" id="previewLoadBtn" class="btn-block hidden" style="margin-bottom:10px">プレビューを表示</button>
+          <p class="plan-detail hidden" id="previewSkippedNote" style="margin:0 0 14px">大きいファイル（1GB超）のため、プレビューは自動表示しません。先に保存してください。</p>
           <video class="preview" id="preview" controls playsinline preload="metadata"></video>
-          <p class="preview-error hidden" id="previewError">このファイルはこのブラウザで再生できない形式です。共有/ダウンロードで保存して写真・ファイルアプリで開いてください。</p>
+          <p class="preview-error hidden" id="previewError">このブラウザでは再生できません。Share / Download で保存して開いてください。</p>
           <table class="info" style="margin-bottom:14px">
             <tr><th>出力ファイル</th><td id="outName">—</td></tr>
             <tr><th>サイズ</th><td id="outSize">—</td></tr>
@@ -289,11 +359,11 @@
             <tr><th>所要時間</th><td id="outTime">—</td></tr>
           </table>
           <div class="btn-row">
-            <button type="button" class="btn-primary" id="shareBtn">共有して保存</button>
-            <a class="btn" id="downloadBtn" href="#" download>ダウンロード</a>
+            <button type="button" class="btn-primary" id="shareBtn">Share <small>共有して保存</small></button>
+            <a class="btn" id="downloadBtn" href="#" download>Download</a>
           </div>
-          <p class="plan-detail" id="saveNote">アプリ内ブラウザでは「ダウンロード」が効かないことがあります。その場合は「共有して保存」から写真アプリやファイルに保存してください。</p>
-          <p class="plan-detail hidden" id="largeSaveNote">大きいファイルは共有だと落ちることがあるため、ダウンロードで保存してください</p>
+          <p class="plan-detail" id="saveNote">アプリ内ブラウザでは Download が効かないことがあります。その場合は Share から保存してください。</p>
+          <p class="plan-detail hidden" id="largeSaveNote">大きいファイルは Download で保存してください</p>
         </div>
         <div id="partsResult" class="hidden">
           <p class="plan-detail" id="partsSummary" style="margin:0 0 6px"></p>
@@ -301,22 +371,27 @@
         </div>
         <p class="plan-detail hidden" id="backupStatus" style="margin-top:14px"></p>
         <div style="margin-top:14px">
-          <button type="button" id="againBtn" class="btn-block">別のファイルを変換</button>
+          <button type="button" id="againBtn" class="btn-block">Convert another <small>別のファイル</small></button>
         </div>
         <div style="margin-top:10px">
-          <button type="button" id="deleteBackupBtn" class="btn-block hidden">退避した結果を削除</button>
+          <button type="button" id="deleteBackupBtn" class="btn-block hidden">バックアップを削除</button>
         </div>
       </section>
 
       <div class="error hidden" id="errorBox" role="alert"></div>
 
-      <div class="notes">
+      <details class="about">
+        <summary>仕様・注意事項</summary>
         <ul>
-          <li>変換は端末内だけで処理され、ファイルが外部に送信されることはありません</li>
-          <li>大きいファイルは自動で分割して変換し、1本に連結します</li>
-          <li>初回のみ変換エンジン (約32MB) を読み込みます</li>
+          <li>対応形式: .mpg / .mpeg / .vob / .m2v / .ts / .m2ts / .mts → MP4</li>
+          <li>再生可能なコーデック（H.264 / AAC など）は再エンコードなしでコピーするため、完全無劣化で最速です</li>
+          <li>再生できないコーデックは H.264 + AAC に変換します（解像度・フレームレートは変更しません）</li>
+          <li>大きいファイルは自動で分割変換し、1本に連結します</li>
+          <li>変換エンジン（約32MB）は初回だけ取得し、端末内にキャッシュされます</li>
+          <li>ファイルは端末内だけで処理され、外部に送信されることはありません</li>
+          <li>iPhone / iPad の選択画面ではすべてのファイルが表示されます。保存先から対応形式のファイルを選んでください</li>
         </ul>
-      </div>
+      </details>
     </main>
 
     <script src="data:application/javascript;base64,IWZ1bmN0aW9uKGUsdCl7Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzJiYib2JqZWN0Ij09dHlwZW9mIG1vZHVsZT9tb2R1bGUuZXhwb3J0cz10KCk6ImZ1bmN0aW9uIj09dHlwZW9mIGRlZmluZSYmZGVmaW5lLmFtZD9kZWZpbmUoW10sdCk6Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzP2V4cG9ydHMuRkZtcGVnV0FTTT10KCk6ZS5GRm1wZWdXQVNNPXQoKX0oc2VsZiwoKCk9PigoKT0+eyJ1c2Ugc3RyaWN0Ijt2YXIgZT17bTp7fSxkOih0LHMpPT57Zm9yKHZhciByIGluIHMpZS5vKHMscikmJiFlLm8odCxyKSYmT2JqZWN0LmRlZmluZVByb3BlcnR5KHQscix7ZW51bWVyYWJsZTohMCxnZXQ6c1tyXX0pfSx1OmU9PmUrIi5mZm1wZWcuanMifTtlLmc9ZnVuY3Rpb24oKXtpZigib2JqZWN0Ij09dHlwZW9mIGdsb2JhbFRoaXMpcmV0dXJuIGdsb2JhbFRoaXM7dHJ5e3JldHVybiB0aGlzfHxuZXcgRnVuY3Rpb24oInJldHVybiB0aGlzIikoKX1jYXRjaChlKXtpZigib2JqZWN0Ij09dHlwZW9mIHdpbmRvdylyZXR1cm4gd2luZG93fX0oKSxlLm89KGUsdCk9Pk9iamVjdC5wcm90b3R5cGUuaGFzT3duUHJvcGVydHkuY2FsbChlLHQpLGUucj1lPT57InVuZGVmaW5lZCIhPXR5cGVvZiBTeW1ib2wmJlN5bWJvbC50b1N0cmluZ1RhZyYmT2JqZWN0LmRlZmluZVByb3BlcnR5KGUsU3ltYm9sLnRvU3RyaW5nVGFnLHt2YWx1ZToiTW9kdWxlIn0pLE9iamVjdC5kZWZpbmVQcm9wZXJ0eShlLCJfX2VzTW9kdWxlIix7dmFsdWU6ITB9KX0sKCgpPT57dmFyIHQ7ZS5nLmltcG9ydFNjcmlwdHMmJih0PWUuZy5sb2NhdGlvbisiIik7dmFyIHM9ZS5nLmRvY3VtZW50O2lmKCF0JiZzJiYocy5jdXJyZW50U2NyaXB0JiYodD1zLmN1cnJlbnRTY3JpcHQuc3JjKSwhdCkpe3ZhciByPXMuZ2V0RWxlbWVudHNCeVRhZ05hbWUoInNjcmlwdCIpO2lmKHIubGVuZ3RoKWZvcih2YXIgYT1yLmxlbmd0aC0xO2E+LTEmJiF0Oyl0PXJbYS0tXS5zcmN9aWYoIXQpdGhyb3cgbmV3IEVycm9yKCJBdXRvbWF0aWMgcHVibGljUGF0aCBpcyBub3Qgc3VwcG9ydGVkIGluIHRoaXMgYnJvd3NlciIpO3Q9dC5yZXBsYWNlKC8jLiokLywiIikucmVwbGFjZSgvXD8uKiQvLCIiKS5yZXBsYWNlKC9cL1teXC9dKyQvLCIvIiksZS5wPXR9KSgpLGUuYj1kb2N1bWVudC5iYXNlVVJJfHxzZWxmLmxvY2F0aW9uLmhyZWY7dmFyIHQscz17fTtlLnIocyksZS5kKHMse0ZGRlNUeXBlOigpPT5uLEZGbXBlZzooKT0+aX0pLGZ1bmN0aW9uKGUpe2UuTE9BRD0iTE9BRCIsZS5FWEVDPSJFWEVDIixlLkZGUFJPQkU9IkZGUFJPQkUiLGUuV1JJVEVfRklMRT0iV1JJVEVfRklMRSIsZS5SRUFEX0ZJTEU9IlJFQURfRklMRSIsZS5ERUxFVEVfRklMRT0iREVMRVRFX0ZJTEUiLGUuUkVOQU1FPSJSRU5BTUUiLGUuQ1JFQVRFX0RJUj0iQ1JFQVRFX0RJUiIsZS5MSVNUX0RJUj0iTElTVF9ESVIiLGUuREVMRVRFX0RJUj0iREVMRVRFX0RJUiIsZS5FUlJPUj0iRVJST1IiLGUuRE9XTkxPQUQ9IkRPV05MT0FEIixlLlBST0dSRVNTPSJQUk9HUkVTUyIsZS5MT0c9IkxPRyIsZS5NT1VOVD0iTU9VTlQiLGUuVU5NT1VOVD0iVU5NT1VOVCJ9KHR8fCh0PXt9KSk7Y29uc3Qgcj0oKCk9PntsZXQgZT0wO3JldHVybigpPT5lKyt9KSgpLGE9KG5ldyBFcnJvcigidW5rbm93biBtZXNzYWdlIHR5cGUiKSxuZXcgRXJyb3IoImZmbXBlZyBpcyBub3QgbG9hZGVkLCBjYWxsIGBhd2FpdCBmZm1wZWcubG9hZCgpYCBmaXJzdCIpKSxvPW5ldyBFcnJvcigiY2FsbGVkIEZGbXBlZy50ZXJtaW5hdGUoKSIpO25ldyBFcnJvcigiZmFpbGVkIHRvIGltcG9ydCBmZm1wZWctY29yZS5qcyIpO2NsYXNzIGl7I2U9bnVsbDsjdD17fTsjcz17fTsjcj1bXTsjYT1bXTtsb2FkZWQ9ITE7I289KCk9Pnt0aGlzLiNlJiYodGhpcy4jZS5vbm1lc3NhZ2U9KHtkYXRhOntpZDplLHR5cGU6cyxkYXRhOnJ9fSk9Pntzd2l0Y2gocyl7Y2FzZSB0LkxPQUQ6dGhpcy5sb2FkZWQ9ITAsdGhpcy4jdFtlXShyKTticmVhaztjYXNlIHQuTU9VTlQ6Y2FzZSB0LlVOTU9VTlQ6Y2FzZSB0LkVYRUM6Y2FzZSB0LkZGUFJPQkU6Y2FzZSB0LldSSVRFX0ZJTEU6Y2FzZSB0LlJFQURfRklMRTpjYXNlIHQuREVMRVRFX0ZJTEU6Y2FzZSB0LlJFTkFNRTpjYXNlIHQuQ1JFQVRFX0RJUjpjYXNlIHQuTElTVF9ESVI6Y2FzZSB0LkRFTEVURV9ESVI6dGhpcy4jdFtlXShyKTticmVhaztjYXNlIHQuTE9HOnRoaXMuI3IuZm9yRWFjaCgoZT0+ZShyKSkpO2JyZWFrO2Nhc2UgdC5QUk9HUkVTUzp0aGlzLiNhLmZvckVhY2goKGU9PmUocikpKTticmVhaztjYXNlIHQuRVJST1I6dGhpcy4jc1tlXShyKX1kZWxldGUgdGhpcy4jdFtlXSxkZWxldGUgdGhpcy4jc1tlXX0pfTsjaT0oe3R5cGU6ZSxkYXRhOnR9LHM9W10sbyk9PnRoaXMuI2U/bmV3IFByb21pc2UoKChhLGkpPT57Y29uc3Qgbj1yKCk7dGhpcy4jZSYmdGhpcy4jZS5wb3N0TWVzc2FnZSh7aWQ6bix0eXBlOmUsZGF0YTp0fSxzKSx0aGlzLiN0W25dPWEsdGhpcy4jc1tuXT1pLG8/LmFkZEV2ZW50TGlzdGVuZXIoImFib3J0IiwoKCk9PntpKG5ldyBET01FeGNlcHRpb24oYE1lc3NhZ2UgIyAke259IHdhcyBhYm9ydGVkYCwiQWJvcnRFcnJvciIpKX0pLHtvbmNlOiEwfSl9KSk6UHJvbWlzZS5yZWplY3QoYSk7b24oZSx0KXsibG9nIj09PWU/dGhpcy4jci5wdXNoKHQpOiJwcm9ncmVzcyI9PT1lJiZ0aGlzLiNhLnB1c2godCl9b2ZmKGUsdCl7ImxvZyI9PT1lP3RoaXMuI3I9dGhpcy4jci5maWx0ZXIoKGU9PmUhPT10KSk6InByb2dyZXNzIj09PWUmJih0aGlzLiNhPXRoaXMuI2EuZmlsdGVyKChlPT5lIT09dCkpKX1sb2FkPSh7Y2xhc3NXb3JrZXJVUkw6cywuLi5yfT17fSx7c2lnbmFsOmF9PXt9KT0+KHRoaXMuI2V8fCh0aGlzLiNlPXM/bmV3IFdvcmtlcihuZXcgVVJMKHMsImZpbGU6Ly8vVXNlcnMvZm9jdXMvUHJvamVjdHMvZmZtcGVnLndhc20vcGFja2FnZXMvZmZtcGVnL2Rpc3QvZXNtL2NsYXNzZXMuanMiKSx7dHlwZToibW9kdWxlIn0pOm5ldyBXb3JrZXIobmV3IFVSTChlLnArZS51KDgxNCksZS5iKSx7dHlwZTp2b2lkIDB9KSx0aGlzLiNvKCkpLHRoaXMuI2koe3R5cGU6dC5MT0FELGRhdGE6cn0sdm9pZCAwLGEpKTtleGVjPShlLHM9LTEse3NpZ25hbDpyfT17fSk9PnRoaXMuI2koe3R5cGU6dC5FWEVDLGRhdGE6e2FyZ3M6ZSx0aW1lb3V0OnN9fSx2b2lkIDAscik7ZmZwcm9iZT0oZSxzPS0xLHtzaWduYWw6cn09e30pPT50aGlzLiNpKHt0eXBlOnQuRkZQUk9CRSxkYXRhOnthcmdzOmUsdGltZW91dDpzfX0sdm9pZCAwLHIpO3Rlcm1pbmF0ZT0oKT0+e2NvbnN0IGU9T2JqZWN0LmtleXModGhpcy4jcyk7Zm9yKGNvbnN0IHQgb2YgZSl0aGlzLiNzW3RdKG8pLGRlbGV0ZSB0aGlzLiNzW3RdLGRlbGV0ZSB0aGlzLiN0W3RdO3RoaXMuI2UmJih0aGlzLiNlLnRlcm1pbmF0ZSgpLHRoaXMuI2U9bnVsbCx0aGlzLmxvYWRlZD0hMSl9O3dyaXRlRmlsZT0oZSxzLHtzaWduYWw6cn09e30pPT57Y29uc3QgYT1bXTtyZXR1cm4gcyBpbnN0YW5jZW9mIFVpbnQ4QXJyYXkmJmEucHVzaChzLmJ1ZmZlciksdGhpcy4jaSh7dHlwZTp0LldSSVRFX0ZJTEUsZGF0YTp7cGF0aDplLGRhdGE6c319LGEscil9O21vdW50PShlLHMscik9PnRoaXMuI2koe3R5cGU6dC5NT1VOVCxkYXRhOntmc1R5cGU6ZSxvcHRpb25zOnMsbW91bnRQb2ludDpyfX0sW10pO3VubW91bnQ9ZT0+dGhpcy4jaSh7dHlwZTp0LlVOTU9VTlQsZGF0YTp7bW91bnRQb2ludDplfX0sW10pO3JlYWRGaWxlPShlLHM9ImJpbmFyeSIse3NpZ25hbDpyfT17fSk9PnRoaXMuI2koe3R5cGU6dC5SRUFEX0ZJTEUsZGF0YTp7cGF0aDplLGVuY29kaW5nOnN9fSx2b2lkIDAscik7ZGVsZXRlRmlsZT0oZSx7c2lnbmFsOnN9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LkRFTEVURV9GSUxFLGRhdGE6e3BhdGg6ZX19LHZvaWQgMCxzKTtyZW5hbWU9KGUscyx7c2lnbmFsOnJ9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LlJFTkFNRSxkYXRhOntvbGRQYXRoOmUsbmV3UGF0aDpzfX0sdm9pZCAwLHIpO2NyZWF0ZURpcj0oZSx7c2lnbmFsOnN9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LkNSRUFURV9ESVIsZGF0YTp7cGF0aDplfX0sdm9pZCAwLHMpO2xpc3REaXI9KGUse3NpZ25hbDpzfT17fSk9PnRoaXMuI2koe3R5cGU6dC5MSVNUX0RJUixkYXRhOntwYXRoOmV9fSx2b2lkIDAscyk7ZGVsZXRlRGlyPShlLHtzaWduYWw6c309e30pPT50aGlzLiNpKHt0eXBlOnQuREVMRVRFX0RJUixkYXRhOntwYXRoOmV9fSx2b2lkIDAscyl9dmFyIG47cmV0dXJuIGZ1bmN0aW9uKGUpe2UuTUVNRlM9Ik1FTUZTIixlLk5PREVGUz0iTk9ERUZTIixlLk5PREVSQVdGUz0iTk9ERVJBV0ZTIixlLklEQkZTPSJJREJGUyIsZS5XT1JLRVJGUz0iV09SS0VSRlMiLGUuUFJPWFlGUz0iUFJPWFlGUyJ9KG58fChuPXt9KSksc30pKCkpKTsKLy8jIHNvdXJjZU1hcHBpbmdVUkw9ZmZtcGVnLmpzLm1hcA=="></script>
@@ -365,7 +440,8 @@
         var VIDEO_PLAYABLE = ['h264', 'hevc', 'mpeg4'];
         var AUDIO_PLAYABLE = ['aac', 'mp3', 'alac'];
         var AUDIO_COPY_PLAYABLE = ['aac', 'mp3'];
-        var OK_EXT = ['mpg', 'mpeg', 'vob', 'm2v'];
+        var OK_EXT = ['mpg', 'mpeg', 'vob', 'm2v', 'ts', 'm2ts', 'mts'];
+        var TS_EXT = ['ts', 'm2ts', 'mts'];
 
         var $ = function (id) { return document.getElementById(id); };
         var drop = $('drop'), fileInput = $('fileInput'), pickBtn = $('pickBtn');
@@ -420,6 +496,8 @@
         var CHUNK_BYTES = 32 * 1024 * 1024;        // chunked-loading slice size
         var MOUNT_POINT = '/mnt';
         var preparedInput = null;  // {mode:'workerfs'|'chunk'|'memfs', path, files[]} while an input is prepared
+        var stagedProbeInput = false; // small file: the probe already wrote the whole file into the FS as inputName, so convert reuses it instead of reading/writing the file a second time
+        var segmentedFallbackPending = false; // a large copy-mode single pass is handing over to the segmented path
         var resultParts = [];      // [{name, blob, url, verify}] in segmented mode
         var segState = null;       // {index, count} while converting a part
         var joining = false;       // true while the moov-merge join runs (progress label)
@@ -460,12 +538,22 @@
 
         /* ---------------- ffmpeg lifecycle ---------------- */
 
+        var lastProgressAt = 0;
         function attachHandlers() {
           ffmpeg.on('log', function (e) {
             if (logBuffer) logBuffer.push(e.message);
           });
           ffmpeg.on('progress', function (e) {
             if (!busy || cancelled) return;
+            // Throttle DOM writes: ffmpeg.wasm fires progress many
+            // times per second, and each write below can force a
+            // layout. At most one update per 100ms is plenty for a
+            // progress bar (the final 100% is set explicitly by the
+            // callers, so dropping intermediate events loses
+            // nothing).
+            var nowP = Date.now();
+            if (e.progress < 1 && nowP - lastProgressAt < 100) return;
+            lastProgressAt = nowP;
             var p = e.progress;
             if (!isFinite(p)) return;
             p = Math.max(0, Math.min(1, p));
@@ -603,30 +691,115 @@
           }
         }
 
+        /* ---------------- engine persistent cache ----------------
+           The engine files (core.js + core.wasm + worker, ~32MB)
+           used to be fetched from the network on EVERY page open —
+           the single biggest wait in the tool. They are now stored
+           in Cache Storage under a versioned name on first download
+           and served from the device afterwards: no network, no
+           re-download. Bumping ENGINE_CACHE_NAME (tied to the
+           pinned core version) abandons the old cache, which
+           cleanupOldEngineCaches() deletes. Within one page session
+           the blob URLs are also kept in engineBlobCache, so even
+           an engine restart after a crash reuses them instead of
+           fetching anything again. Cache Storage may be unavailable
+           (private mode / some in-app browsers): every path then
+           falls back to the plain network fetch, exactly as before.
+        */
+        var ENGINE_CACHE_NAME = 'ffmpeg-engine-v3-core0.12.10';
+        var engineBlobCache = {}; // url -> blob URL, this page session only
+        var engineServedFromCache = false;
+        function engineCacheOpen() {
+          try {
+            if (!('caches' in window)) return Promise.resolve(null);
+            return caches.open(ENGINE_CACHE_NAME).catch(function () { return null; });
+          } catch (e) { return Promise.resolve(null); }
+        }
+        function cleanupOldEngineCaches() {
+          try {
+          if (!('caches' in window) || !caches.keys) return;
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) {
+              if (k.indexOf('ffmpeg-engine-') === 0 && k !== ENGINE_CACHE_NAME) {
+                caches.delete(k).catch(function () {});
+              }
+            });
+          }).catch(function () {});
+          } catch (e) {}
+        }
+        function engineCacheHasAll(urls) {
+          return engineCacheOpen().then(function (cache) {
+            if (!cache) return false;
+            return Promise.all(urls.map(function (u) {
+              if (engineBlobCache[u]) return true;
+              return cache.match(u).then(function (r) { return !!r; }, function () { return false; });
+            })).then(function (rs) { return rs.every(Boolean); });
+          }).catch(function () { return false; });
+        }
+        // Preflight that costs nothing when the set is already
+        // cached on the device: no HEAD round-trips at all.
+        function preflightSetFast(src) {
+          var urls = [src.coreJS, src.coreWasm, src.workerJS];
+          return engineCacheHasAll(urls).then(function (has) {
+            if (has) return undefined;
+            return preflightSet(src);
+          });
+        }
+
         // fetch() with byte progress, returned as a blob URL.
+        // Order: session blob-URL reuse -> Cache Storage -> network
+        // (streamed, with progress, and stored into the cache for
+        // next time once the download completes).
         function fetchBlobURL(url, mimeType, report) {
-          return fetch(url).then(function (res) {
-            if (!res.ok) throw new Error('HTTP ' + res.status + ' (' + url + ')');
-            var total = parseInt(res.headers.get('Content-Length') || '0', 10) || 0;
-            if (!res.body || !res.body.getReader) {
-              return res.arrayBuffer().then(function (buf) {
-                if (report) report(total || buf.byteLength, total || buf.byteLength);
-                return URL.createObjectURL(new Blob([buf], { type: mimeType }));
-              });
+          if (engineBlobCache[url]) {
+            if (report) report(1, 1);
+            return Promise.resolve(engineBlobCache[url]);
+          }
+          return engineCacheOpen().then(function (cache) {
+            if (!cache) return null;
+            return cache.match(url).then(function (res) {
+              return res ? res.blob() : null;
+            }, function () { return null; });
+          }).then(function (cachedBlob) {
+            if (cachedBlob) {
+              engineServedFromCache = true;
+              var cu = URL.createObjectURL(cachedBlob.type ? cachedBlob : new Blob([cachedBlob], { type: mimeType }));
+              engineBlobCache[url] = cu;
+              if (report) report(cachedBlob.size, cachedBlob.size);
+              return cu;
             }
-            var reader = res.body.getReader();
-            var chunks = [], received = 0;
-            function pump() {
-              return reader.read().then(function (r) {
-                if (r.done) return null;
-                chunks.push(r.value);
-                received += r.value.byteLength;
-                if (report) report(received, total);
-                return pump();
+            return fetch(url).then(function (res) {
+              if (!res.ok) throw new Error('HTTP ' + res.status + ' (' + url + ')');
+              var total = parseInt(res.headers.get('Content-Length') || '0', 10) || 0;
+              if (!res.body || !res.body.getReader) {
+                return res.blob().then(function (b) {
+                  if (report) report(total || b.size, total || b.size);
+                  return b;
+                });
+              }
+              var reader = res.body.getReader();
+              var chunks = [], received = 0;
+              function pump() {
+                return reader.read().then(function (r) {
+                  if (r.done) return null;
+                  chunks.push(r.value);
+                  received += r.value.byteLength;
+                  if (report) report(received, total);
+                  return pump();
+                });
+              }
+              return pump().then(function () {
+                return new Blob(chunks, { type: mimeType });
               });
-            }
-            return pump().then(function () {
-              return URL.createObjectURL(new Blob(chunks, { type: mimeType }));
+            }).then(function (blob) {
+              var u = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: mimeType }));
+              engineBlobCache[url] = u;
+              // Store for next time in the background; a cache
+              // failure must never fail the load itself.
+              engineCacheOpen().then(function (cache) {
+                if (cache) cache.put(url, new Response(blob, { headers: { 'Content-Type': mimeType } })).catch(function () {});
+              });
+              return u;
             });
           }).catch(function (err) {
             throw new Error((err && err.message ? err.message : err) + ' [' + url + ']');
@@ -660,16 +833,48 @@
           return file.arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
         }
 
+        /* ---------------- engine loading (shared + preloaded) ----------------
+           loadFFmpeg() is deduplicated: while one load is in flight,
+           every caller (idle preload, probe, convert) joins the SAME
+           promise instead of starting a second download / startup —
+           progress callbacks are registered as listeners and all of
+           them are notified. Once loaded, the instance is kept alive
+           and reused for every conversion in this page session; it
+           is terminated only on cancel or a true crash. */
+        var engineLoadPromise = null;
+        var engineProgressListeners = [];
+
+        function setEngineStatus(text) {
+          var el = $('engineStatus');
+          if (el) el.textContent = text;
+        }
+        function notifyEngineProgress(text, ratio) {
+          if (ratio != null && ratio >= 1) {
+            setEngineStatus('変換エンジン: 準備完了' + (engineServedFromCache ? '(端末内キャッシュから読み込みました)' : ''));
+          } else if (ratio != null) {
+            setEngineStatus('変換エンジン: 読み込み中… ' + Math.round(ratio * 100) + '%');
+          } else {
+            setEngineStatus('変換エンジン: 読み込み中…');
+          }
+          engineProgressListeners.slice().forEach(function (fn) {
+            try { fn(text, ratio); } catch (e) {}
+          });
+        }
+
         // onProgress(text, ratio|null): engine download/startup progress.
         // Each attempt uses ONE engine set end to end (see
-        // ENGINE_SOURCES): preflight the whole set (worker included),
-        // load the library scripts from the set, fetch the set's core /
-        // wasm / worker as blob URLs, and start the engine with exactly
-        // those. No URL is ever resolved from a different set than the
-        // chosen one, and load() is only called for a set whose files
-        // all answered the preflight.
+        // ENGINE_SOURCES): preflight the whole set (worker included —
+        // skipped entirely when the set is already in the on-device
+        // cache), load the library scripts from the set, fetch the
+        // set's core / wasm / worker (from Cache Storage when
+        // available) as blob URLs, and start the engine with exactly
+        // those. No URL is ever resolved from a different set than
+        // the chosen one, and load() is only called for a set whose
+        // files all answered the preflight.
         function loadFFmpeg(onProgress) {
           if (loaded) return Promise.resolve();
+          if (onProgress) engineProgressListeners.push(onProgress);
+          if (engineLoadPromise) return engineLoadPromise;
           var seq = loadSeq;
           function checkSeq() { if (seq !== loadSeq) throw new Error('__cancelled__'); }
           var errors = [];
@@ -680,27 +885,27 @@
             checkSeq();
             var src = ENGINE_SOURCES[idx];
             var baseText = '変換エンジン(FFmpeg、約31MB)を読み込んでいます…[' + src.label + ']';
-            if (onProgress) onProgress(baseText, 0);
+            notifyEngineProgress(baseText, 0);
             var got = { js: 0, wasm: 0 }, tot = { js: 0, wasm: 0 };
             function rep() {
-              var g = got.js + got.wasm, t = tot.js + tot.wasm;
-              if (onProgress) onProgress(baseText, t > 0 ? g / t : null);
+              var g = got.js + got.wasm, tt = tot.js + tot.wasm;
+              notifyEngineProgress(baseText, tt > 0 ? g / tt : null);
             }
             var blobURLs = [];
-            return preflightSet(src).then(function () {
+            return preflightSetFast(src).then(function () {
               checkSeq();
               return ensureLibsForSet(idx, src);
             }).then(function () {
               checkSeq();
               return withTimeout(Promise.all([
-                fetchBlobURL(src.coreJS, 'text/javascript', function (r, t) { got.js = r; tot.js = t; rep(); }),
-                fetchBlobURL(src.coreWasm, 'application/wasm', function (r, t) { got.wasm = r; tot.wasm = t; rep(); }),
+                fetchBlobURL(src.coreJS, 'text/javascript', function (r, tt2) { got.js = r; tot.js = tt2; rep(); }),
+                fetchBlobURL(src.coreWasm, 'application/wasm', function (r, tt2) { got.wasm = r; tot.wasm = tt2; rep(); }),
                 fetchBlobURL(src.workerJS, 'text/javascript')
               ]), 90000, '変換エンジンファイルの読み込み(コア: ' + src.coreJS + ' / ' + src.coreWasm + ' / ワーカー: ' + src.workerJS + ')');
             }).then(function (urls) {
               blobURLs = urls;
               checkSeq();
-              if (onProgress) onProgress('変換エンジンを起動しています…', 1);
+              notifyEngineProgress('変換エンジンを起動しています…', 1);
               ffmpeg = new window.FFmpegWASM.FFmpeg();
               attachHandlers();
               return withTimeout(Promise.resolve().then(function () {
@@ -709,14 +914,54 @@
             }).then(function () {
               loaded = true;
             }).catch(function (err) {
-              blobURLs.forEach(function (u) { URL.revokeObjectURL(u); });
+              // Session-cached blob URLs stay valid for a later
+              // retry / restart; only uncached ones are revoked.
+              var cachedVals = [];
+              for (var k in engineBlobCache) cachedVals.push(engineBlobCache[k]);
+              blobURLs.forEach(function (u) { if (cachedVals.indexOf(u) === -1) URL.revokeObjectURL(u); });
               if (ffmpeg) { try { ffmpeg.terminate(); } catch (e) {} ffmpeg = null; }
               if (seq !== loadSeq) throw err;
               errors.push('・' + src.label + ' [コア: ' + src.coreJS + ' / ' + src.coreWasm + ' / ワーカー: ' + src.workerJS + ']: ' + (err && err.message ? err.message : err));
               return attempt(idx + 1);
             });
           }
-          return attempt(0);
+          engineLoadPromise = attempt(0).then(function () {
+            engineLoadPromise = null;
+            engineProgressListeners = [];
+            setEngineStatus('変換エンジン: 準備完了' + (engineServedFromCache ? '(端末内キャッシュから読み込みました)' : ''));
+          }, function (err) {
+            engineLoadPromise = null;
+            engineProgressListeners = [];
+            if (!(err && err.message === '__cancelled__')) {
+              setEngineStatus('変換エンジン: 読み込みに失敗しました(変換時に再試行します)');
+            }
+            throw err;
+          });
+          return engineLoadPromise;
+        }
+
+        // Start loading the engine in the page's idle time, so by
+        // the time the user has picked a file and pressed probe /
+        // convert, startup is already done. Skipped on save-data
+        // connections (the load then starts on file selection
+        // instead, still in parallel with the user's next steps).
+        function scheduleEnginePreload() {
+          if (loaded || engineLoadPromise) return;
+          try {
+            if (navigator.connection && navigator.connection.saveData) return;
+          } catch (e) {}
+          setEngineStatus('変換エンジン: 裏で先読みしています…');
+          var run = function () { if (!loaded) loadFFmpeg(null).catch(function () {}); };
+          if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 });
+          else setTimeout(run, 800);
+        }
+        // File selected: make sure the engine is on its way NOW, in
+        // parallel with the user reading the file info / choosing a
+        // quality mode, instead of starting only when probe is
+        // pressed. Joins the preload if one is already running.
+        function ensureEngineLoadingInBackground() {
+          if (loaded || engineLoadPromise) return;
+          loadFFmpeg(null).catch(function () {});
         }
 
         /* ---------------- large-file helpers ---------------- */
@@ -853,6 +1098,11 @@
         // short message instead of crashing the tab. Small files are
         // written whole, but only here (i.e. at conversion start).
         function prepareInput(forceMode) {
+          if (!forceMode && stagedProbeInput) {
+            stagedProbeInput = false;
+            preparedInput = { mode: 'memfs', path: inputName, files: [inputName] };
+            return Promise.resolve(preparedInput);
+          }
           if (!isLargeFile()) {
             return smallFileToUint8Array(currentFile).then(function (data) {
               return ffmpeg.writeFile(inputName, data).then(function () {
@@ -884,6 +1134,22 @@
             }, function () {
               throw new Error('この端末では大きいファイルを読み込めません');
             });
+          });
+        }
+
+        // Copy-mode fast path: mount the file with WORKERFS whatever
+        // its size, so the remux reads it zero-copy straight from
+        // disk — no whole-file MEMFS writeFile copy at all. Only if
+        // the mount is refused does this fall back to the standard
+        // preparation (small: MEMFS, large: mount / chunks).
+        function prepareInputPreferWorkerFS() {
+          if (stagedProbeInput) return prepareInput();
+          return tryMountWorkerFS().then(function (pp) {
+            preparedInput = pp;
+            return pp;
+          }, function () {
+            if (cancelled) throw new Error('__cancelled__');
+            return prepareInput();
           });
         }
 
@@ -1051,11 +1317,20 @@
           hideError();
           var ext = extOf(file.name);
           if (OK_EXT.indexOf(ext) === -1) {
-            showError('対応していないファイル形式です(.mpg / .mpeg / .vob / .m2v を選んでください)。\n選択されたファイル: ' + file.name);
+            // iOS can hand over a TS/MPEG file whose name lost its
+            // extension; fall back to the MIME type it reports.
+            var typeMap = { 'video/mp2t': 'ts', 'video/mpeg': 'mpg', 'video/x-m2ts': 'm2ts', 'video/vnd.dlna.mpeg-tts': 'ts' };
+            var inferred = typeMap[(file.type || '').toLowerCase()];
+            if (inferred) ext = inferred;
+          }
+          if (OK_EXT.indexOf(ext) === -1) {
+            showError('対応していない形式です: ' + file.name + '\n対応形式: .mpg / .mpeg / .vob / .m2v / .ts / .m2ts / .mts');
             return;
           }
           cleanupResult();
           cleanupParts();
+          if (stagedProbeInput) { deleteFileSafe(inputName); }
+          stagedProbeInput = false;
           plan = null;
           probedInfo = null;
           modePicker.classList.add('hidden');
@@ -1077,15 +1352,23 @@
           $('rowMode').classList.add('hidden');
           probeBtn.classList.remove('hidden');
           probeBtn.disabled = false;
-          probeBtn.textContent = 'コーデックを解析する';
+          probeBtn.textContent = 'Analyze';
           convertBtn.classList.add('hidden');
           infoPanel.classList.remove('hidden');
           resultPanel.classList.add('hidden');
           progressPanel.classList.add('hidden');
+          // Start (or join) the engine load NOW, in parallel with
+          // the user reading the file info — not after they press
+          // the probe button.
+          ensureEngineLoadingInBackground();
           infoPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
-        pickBtn.addEventListener('click', function () { fileInput.click(); });
+        // The pick control is a <label for="fileInput">: the browser
+        // opens the picker through native label activation, so no JS
+        // click forwarding is attached to it (forwarding as well would
+        // fire the input twice for one tap). Clicks on the rest of the
+        // drop zone still forward below.
         drop.addEventListener('click', function (e) {
           if (e.target === drop || e.target.classList.contains('big') || e.target.classList.contains('small')) fileInput.click();
         });
@@ -1152,10 +1435,29 @@
           var args;
           var modeKey, modeLabel, detail;
           var audioCopy = audioCopyAny;
+          // MPEG-TS sources (.ts / .m2ts / .mts, detected from the
+          // actual input name — segmented parts pass seg_input.mkv
+          // here, whose AAC is already in ASC form, so no filter is
+          // added for them): TS timestamps do not start at zero, so
+          // copied streams are re-based with -avoid_negative_ts
+          // make_zero, and TS AAC is carried as ADTS, which the MP4
+          // muxer cannot store as-is — when the AAC stream itself is
+          // copied, -bsf:a aac_adtstoasc rewrites only the framing
+          // (ADTS header -> AudioSpecificConfig); the audio data is
+          // not re-encoded, so the copy stays lossless.
+          var srcIsTs = TS_EXT.indexOf(extOf(src)) !== -1;
+          function tsOutputArgs(audioWillCopy) {
+            var extra = [];
+            if (!srcIsTs) return extra;
+            extra.push('-avoid_negative_ts', 'make_zero');
+            if (audioWillCopy && a && a.codec === 'aac') extra.push('-bsf:a', 'aac_adtstoasc');
+            return extra;
+          }
           if (videoCopy && audioCopyAny) {
-            args = ['-y', '-i', src, '-threads', '1', '-c', 'copy', '-movflags', movflags, dst];
+            args = ['-y', '-fflags', '+fastseek', '-i', src, '-c', 'copy'].concat(tsOutputArgs(true), ['-movflags', movflags, dst]);
             modeKey = 'copy'; modeLabel = 'ストリームコピー';
-            detail = '映像・音声とも再エンコードせずそのままコピーします。<b>完全無劣化で最速</b>です。画質モードは使いません。';
+            detail = '映像・音声とも再エンコードせずそのままコピーします。<b>完全無劣化で最速</b>です。画質モードは使いません。' +
+                     (srcIsTs && a && a.codec === 'aac' ? ' TSのAACはMP4に合わせてフレーミングだけを変換(ADTS→ASC)しますが、音声データ自体は無劣化です。' : '');
           } else if (quality === 'lossless') {
             args = ['-y', '-i', src, '-threads', '1'];
             if (videoCopy) {
@@ -1164,6 +1466,7 @@
               args.push('-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '0', '-pix_fmt', 'yuv420p', '-tag:v', 'avc1');
             }
             if (a) args.push('-c:a', audioCopyAny ? 'copy' : 'alac');
+            args = args.concat(tsOutputArgs(audioCopyAny));
             args.push('-movflags', movflags, dst);
             modeKey = 'lossless';
             modeLabel = videoCopy ? '音声のみロスレス変換(保管用)' : '完全無劣化変換(保管用)';
@@ -1172,19 +1475,24 @@
                      '。解像度・フレームレートは変更しません。<b>iPhone標準プレイヤーやこのページのプレビューでは再生できない場合があります。PC等での保管用です。</b>';
           } else {
             // Playable (default): H.264 High profile so iPhone/Safari hardware
-            // decoders accept it. veryfast (not ultrafast) keeps CABAC on, so
+            // decoders accept it. superfast (not ultrafast) keeps CABAC on, so
             // x264 actually signals High instead of Constrained Baseline.
+            // superfast replaces the old veryfast purely for speed: CRF,
+            // profile, pixel format, resolution and frame rate are all
+            // unchanged, so the quality spec is identical — only the
+            // compression-efficiency / encode-time tradeoff moves.
             audioCopy = !a || AUDIO_COPY_PLAYABLE.indexOf(a.codec) !== -1;
             args = ['-y', '-i', src, '-threads', '1'];
             if (videoCopy) {
               args.push('-c:v', 'copy');
             } else {
-              args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-tag:v', 'avc1');
+              args.push('-c:v', 'libx264', '-preset', 'superfast', '-crf', '10', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-tag:v', 'avc1');
             }
             if (a) {
               if (audioCopy) args.push('-c:a', 'copy');
               else args.push('-c:a', 'aac', '-b:a', '320k');
             }
+            args = args.concat(tsOutputArgs(audioCopy));
             args.push('-movflags', movflags, dst);
             modeKey = 'playable';
             modeLabel = videoCopy ? '音声のみ変換(再生優先)' : '再生優先変換';
@@ -1270,7 +1578,12 @@
           // longer exhaust memory at this stage. The whole file is not
           // read here — that is deferred to conversion, and even then it
           // is loaded lazily (mount / chunks), never all at once.
-          var probeName = 'probe.' + extOf(currentFile.name);
+          // Small file (<= head slice): probe under the REAL input
+          // name. The slice IS the whole file then, so conversion
+          // can reuse these exact FS bytes (stagedProbeInput)
+          // instead of reading and writing the file a second time.
+          // Large files keep the throwaway probe name + head slice.
+          var probeName = (currentFile.size <= HEAD_PROBE_BYTES) ? inputName : ('probe.' + extOf(currentFile.name));
           loadFFmpeg(function (t, r) {
               statusText.textContent = t + (r != null && r < 1 ? ' ' + Math.round(r * 100) + '%' : '');
               if (r != null) barFill.style.width = (r * 100).toFixed(1) + '%';
@@ -1290,6 +1603,11 @@
               return probeAccessiblePath(probeName);
             })
             .then(function (info) {
+              if (probeName === inputName) {
+                // Whole file already staged for conversion: keep it.
+                stagedProbeInput = true;
+                return info;
+              }
               // Free the probe slice from the virtual FS right away.
               return deleteFileSafe(probeName).then(function () { return info; });
             })
@@ -1313,13 +1631,14 @@
             })
             .catch(function (err) {
               logBuffer = null;
+              stagedProbeInput = false;
               deleteFileSafe(probeName);
               busy = false;
               probeBtn.disabled = false;
-              probeBtn.textContent = '再試行する';
+              probeBtn.textContent = 'Retry';
               progressPanel.classList.add('hidden');
               if (!cancelled && !(err && err.message === '__cancelled__')) {
-                showError('解析に失敗しました。「再試行する」ボタンで、ページを再読み込みせずにやり直せます。\n' + (err && err.message ? err.message : err));
+                showError('解析に失敗しました。\n' + (err && err.message ? err.message : err));
               }
             });
         });
@@ -1334,7 +1653,7 @@
               // keep progress sub-line if it has stream info; append elapsed on title side
               progressTitle.textContent = (segmenting ? '分割変換中…' : (plan && plan.modeKey === 'copy' ? 'コピー中…' : '変換中…')) + '(経過 ' + fmtElapsed(Date.now() - startTime) + ')';
             }
-          }, 500);
+          }, 1000);
         }
         function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
 
@@ -1365,7 +1684,12 @@
 
         convertBtn.addEventListener('click', function () {
           if (!plan || busy) return;
-          if (isLargeFile()) { runSegmentedConvert(); return; }
+          // Copy mode (lossless remux) always tries the single-pass
+          // path first, even for large files: with a WORKERFS mount
+          // it streams from disk and never segments. Segmentation is
+          // now only the fallback — for re-encode modes, and for a
+          // copy whose single pass fails (see the catch below).
+          if (isLargeFile() && !(plan && plan.modeKey === 'copy')) { runSegmentedConvert(); return; }
           hideError();
           busy = true; cancelled = false;
           convertBtn.disabled = true;
@@ -1389,7 +1713,7 @@
             .then(function () {
               checkCancelled();
               statusText.textContent = 'ファイルを読み込んでいます…';
-              return prepareInput();
+              return (plan && plan.modeKey === 'copy') ? prepareInputPreferWorkerFS() : prepareInput();
             })
             .then(function (prepared) {
               checkCancelled();
@@ -1446,10 +1770,25 @@
               // Insurance: stash the result in OPFS so a crash
               // at save time no longer loses it (best-effort,
               // streamed, never blocks or fails the result).
-              saveBackupToOpfs();
+              scheduleBackupToOpfs();
             })
             .catch(function (err) {
               logBuffer = null;
+              if (!cancelled && !(err && err.message === '__cancelled__') && isLargeFile() && plan && plan.modeKey === 'copy' && !segmentedFallbackPending) {
+                // The single-pass remux of a large file failed
+                // (typically memory: the output read-back is the
+                // peak). Fall back to the segmented path, which
+                // never holds the whole file, instead of erroring.
+                segmentedFallbackPending = true;
+                stopTimer();
+                busy = false;
+                convertBtn.disabled = false;
+                deleteFileSafe('output.mp4');
+                cleanupPreparedInput().then(function () {
+                  runSegmentedConvert();
+                });
+                return;
+              }
               busy = false;
               convertBtn.disabled = false;
               cleanupPreparedInput();
@@ -1460,7 +1799,7 @@
                 showError('変換に失敗しました。\n' + (err && err.message ? err.message : err));
               }
             })
-            .then(function () { stopTimer(); });
+            .then(function () { if (!segmentedFallbackPending) stopTimer(); });
         });
 
         /* ---------------- segmented conversion (large files) ----------------
@@ -1499,6 +1838,7 @@
 
         async function runSegmentedConvert() {
           hideError();
+          segmentedFallbackPending = false;
           busy = true; cancelled = false; segmenting = true;
           convertBtn.disabled = true;
           cleanupResult();
@@ -1885,14 +2225,19 @@
             // best-effort) so even if saving the joined file
             // crashes the page, the conversion survives and
             // can be restored — and re-joined — next open.
-            saveBackupToOpfs();
+            scheduleBackupToOpfs();
           } catch (err) {
             segState = null; segmenting = false;
             logBuffer = null;
             // Release any prepared input and shut the engine down.
             try { await cleanupPreparedInput(); } catch (e) {}
-            try { if (ffmpeg) ffmpeg.terminate(); } catch (e) {}
-            ffmpeg = null; loaded = false;
+            // Keep the engine alive for the next conversion: only a
+            // true crash (dead worker) justifies throwing the
+            // instance — and its ~32MB startup — away.
+            if (isCrashError(err)) {
+              try { if (ffmpeg) ffmpeg.terminate(); } catch (e) {}
+              ffmpeg = null; loaded = false;
+            }
             busy = false;
             convertBtn.disabled = false;
             progressPanel.classList.add('hidden');
@@ -2728,8 +3073,8 @@
           var totalSize = 0;
           resultParts.forEach(function (pt) { totalSize += pt.blob.size; });
           partsSummary.textContent = asBackup
-            ? '予備: パート別ファイル(' + count + '個 / 合計 ' + fmtSize(totalSize) + ')。上の連結版が再生できない場合に使ってください。各パートは単体で再生できます。'
-            : count + '個のパートに分割して変換しました(変換方法: ' + plan.modeLabel + ' / 合計 ' + fmtSize(totalSize) + ' / 所要時間 ' + fmtElapsed(Date.now() - startTime) + ')。各パートは単体で再生できます。' + (note ? ' ' + note : '');
+            ? '予備パート: ' + count + '個 / 合計 ' + fmtSize(totalSize) + '（連結版が再生できない場合用）'
+            : count + 'パートに分割変換(' + plan.modeLabel + ' / 合計 ' + fmtSize(totalSize) + ' / ' + fmtElapsed(Date.now() - startTime) + ')' + (note ? ' ' + note : '');
           partsList.innerHTML = '';
           resultParts.forEach(function (pt, idx) {
             if (!pt.url) pt.url = URL.createObjectURL(pt.blob);
@@ -2751,7 +3096,7 @@
                 vidBtn.type = 'button';
                 vidBtn.className = 'btn-block';
                 vidBtn.style.marginBottom = '10px';
-                vidBtn.textContent = 'パート ' + (idx + 1) + ' のプレビューを表示';
+                vidBtn.textContent = 'パート ' + (idx + 1) + ' のプレビュー';
                 (function (v, b, url) {
                   b.addEventListener('click', function () {
                     b.classList.add('hidden');
@@ -2784,16 +3129,16 @@
             dl.setAttribute('download', pt.name);
             if (partLarge) {
               dl.className = 'btn btn-primary';
-              dl.textContent = 'ダウンロードして保存';
+              dl.textContent = 'Download';
               row.appendChild(dl);
             } else {
               var shareB = document.createElement('button');
               shareB.type = 'button';
               shareB.className = 'btn-primary';
-              shareB.textContent = '共有して保存';
+              shareB.textContent = 'Share';
               shareB.addEventListener('click', function () { shareBlobFile(pt.blob, pt.name, null); });
               dl.className = 'btn';
-              dl.textContent = 'ダウンロード';
+              dl.textContent = 'Download';
               row.appendChild(shareB);
               row.appendChild(dl);
             }
@@ -2818,6 +3163,8 @@
           if (!busy) return;
           cancelled = true;
           loadSeq++;
+          engineLoadPromise = null;
+          engineProgressListeners = [];
           stopTimer();
           try { if (ffmpeg) ffmpeg.terminate(); } catch (e) {}
           ffmpeg = null;
@@ -2833,11 +3180,11 @@
           progressPanel.classList.add('hidden');
           probeBtn.classList.remove('hidden');
           probeBtn.disabled = false;
-          probeBtn.textContent = 'コーデックを解析する';
+          probeBtn.textContent = 'Analyze';
           convertBtn.classList.add('hidden');
           convertBtn.disabled = false;
           $('rowMode').classList.add('hidden');
-          showError('キャンセルしました。もう一度「コーデックを解析する」からやり直してください。');
+          showError('キャンセルしました');
         });
 
         /* ---------------- save layout by size ----------------
@@ -2853,14 +3200,14 @@
           if (size > SHARE_LIMIT) {
             shareBtn.classList.add('hidden');
             downloadBtn.classList.add('btn-primary');
-            downloadBtn.textContent = 'ダウンロードして保存';
+            downloadBtn.textContent = 'Download';
             largeSaveNote.classList.remove('hidden');
             saveNote.classList.add('hidden');
           } else {
             shareBtn.classList.remove('hidden');
             shareBtn.disabled = false;
             downloadBtn.classList.remove('btn-primary');
-            downloadBtn.textContent = 'ダウンロード';
+            downloadBtn.textContent = 'Download';
             largeSaveNote.classList.add('hidden');
             saveNote.classList.remove('hidden');
           }
@@ -2870,7 +3217,7 @@
           shareBtn.classList.remove('hidden');
           shareBtn.disabled = false;
           downloadBtn.classList.remove('btn-primary');
-          downloadBtn.textContent = 'ダウンロード';
+          downloadBtn.textContent = 'Download';
           largeSaveNote.classList.add('hidden');
           saveNote.classList.remove('hidden');
         }
@@ -2947,7 +3294,7 @@
           }).catch(function () {});
         }
         function setBackupSavedUI() {
-          backupStatus.textContent = 'この結果は端末内に退避しました。ページが落ちても、次に開いたときに復元できます。';
+          backupStatus.textContent = '端末内に退避済み — 次回開いたときに復元できます';
           backupStatus.classList.remove('hidden');
           deleteBackupBtn.classList.remove('hidden');
         }
@@ -2956,6 +3303,16 @@
         // restore by the same index merge); a single-file result
         // saves the one Blob. meta.json is written LAST, so its
         // presence means a complete backup. Never rejects.
+        // Backup is insurance, never part of the critical path:
+        // it runs in idle time AFTER the result is on screen, so it
+        // cannot delay the result display or the share / download
+        // buttons. (It was already fire-and-forget; this also moves
+        // its disk I/O off the moment the user reaches for Save.)
+        function scheduleBackupToOpfs() {
+          var run = function () { saveBackupToOpfs(); };
+          if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 4000 });
+          else setTimeout(run, 1500);
+        }
         function saveBackupToOpfs() {
           if (!opfsSupported()) return Promise.resolve();
           var kind, items;
@@ -3097,7 +3454,7 @@
           // what kills the page. Use the download path instead.
           if (blob.size > SHARE_LIMIT) {
             if (fallbackAnchor) fallbackAnchor.click();
-            else showError('大きいファイルは共有だと落ちることがあるため、ダウンロードで保存してください');
+            else showError('大きいファイルは Download で保存してください');
             return;
           }
           var file = null;
@@ -3108,7 +3465,7 @@
                 // A share failure is ONLY a share failure: the
                 // converted / joined file above stays exactly as
                 // it is, and the download button remains usable.
-                showError('共有に失敗しました(変換・連結は完了しています)。「ダウンロード」ボタンから保存を試してください。\n' + (err && err.message ? err.message : err));
+                showError('共有に失敗しました(変換は完了しています)。Download から保存してください。\n' + (err && err.message ? err.message : err));
               }
             });
           } else if (fallbackAnchor) {
@@ -3251,10 +3608,13 @@
         // Offer any backup left by a previous (possibly crashed)
         // session as soon as the page opens.
         checkBackupOnLoad();
+        cleanupOldEngineCaches();
+        scheduleEnginePreload();
 
         function resetAll() {
           cleanupResult(false);
           cleanupParts();
+          if (stagedProbeInput) { stagedProbeInput = false; deleteFileSafe(inputName); }
           $('rowLarge').classList.add('hidden');
           currentFile = null;
           preparedInput = null;
