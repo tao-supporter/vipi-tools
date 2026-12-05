@@ -2,7 +2,7 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>動画変換ツール</title>
@@ -23,6 +23,9 @@
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
+      /* No double-tap / pinch page zoom anywhere (the timeline
+         keeps touch-action:none for its own pinch zoom). */
+      html, body, main, button, .btn, input, select, label, a, summary { touch-action: manipulation; }
       body {
         background:
           radial-gradient(640px 320px at 50% -80px, rgba(255,99,60,.16), rgba(255,99,60,0) 70%),
@@ -245,6 +248,198 @@
       .part-item.compact { padding: 10px 0 2px; }
       .part-item.compact .btn-row > * { flex: 1 1 120px; min-height: 40px; font-size: 13px; }
 
+      /* ---------- tabs ---------- */
+      .tabbar {
+        display: flex; gap: 6px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 5px;
+        margin-bottom: 22px;
+        animation: panelIn .5s ease both;
+      }
+      .tab-btn {
+        flex: 1 1 0;
+        min-height: 44px;
+        border-radius: 999px;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font-size: 14.5px;
+        box-shadow: none;
+      }
+      .tab-btn.active { background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(255,81,71,.25); }
+
+      /* ---------- editor (CapCut-style) ---------- */
+      .ed-stage { position: sticky; top: 10px; z-index: 6; }
+      .ed-stage .ed-video { margin-bottom: 0; box-shadow: 0 16px 36px rgba(0,0,0,.55); }
+      .ed-export {
+        position: absolute; top: 10px; right: 10px;
+        min-height: 40px; padding: 6px 20px;
+        font-size: 13.5px; border-radius: 999px;
+      }
+      .ed-transport { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 2px 2px; }
+      .ed-play {
+        width: 52px; height: 52px; min-height: 52px; flex: 0 0 auto;
+        border-radius: 50%; padding: 0;
+        background: var(--grad); border: none; color: #fff;
+        box-shadow: 0 8px 22px rgba(255,81,71,.32);
+      }
+      .ed-play svg { width: 22px; height: 22px; fill: #fff; display: block; }
+      .ed-clock { font-family: var(--mono); font-size: 13.5px; color: var(--muted); }
+      .ed-clock b { color: var(--text); font-weight: 600; }
+      .ed-transport .chip-btn { margin-left: auto; }
+
+      .ed-timeline {
+        position: relative; height: 98px; margin-top: 12px;
+        border-radius: 12px; background: #000;
+        border: 1px solid rgba(255,255,255,.08);
+        overflow: hidden;
+      }
+      .tl-inner { position: absolute; left: 0; right: 0; top: 0; bottom: 0; touch-action: none; overflow: hidden; }
+      .tl-content { position: absolute; left: 0; top: 0; bottom: 0; will-change: transform; }
+      .tl-ruler { position: absolute; left: 0; top: 0; height: 17px; border-bottom: 1px solid rgba(255,255,255,.12); }
+      .tl-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid rgba(255,255,255,.28); pointer-events: none; }
+      .tl-tick span { position: absolute; top: 2px; left: 4px; font-size: 9px; line-height: 1; color: rgba(255,255,255,.55); font-family: var(--mono); white-space: nowrap; }
+      .tl-strip { position: absolute; top: 18px; height: 68px; display: flex; }
+      .tl-strip canvas { flex: 0 0 auto; min-width: 0; height: 100%; display: block; }
+      .tl-mask { position: absolute; top: 0; bottom: 0; background: rgba(0,0,0,.66); pointer-events: none; }
+      .tl-mask-l { left: 0; }
+      .tl-mask-r { right: 0; }
+      .tl-del { position: absolute; top: 18px; bottom: 0; background: rgba(255,60,50,.38); border-left: 1px solid rgba(255,90,80,.8); border-right: 1px solid rgba(255,90,80,.8); pointer-events: none; }
+      .tl-frame { position: absolute; top: 0; bottom: 0; border: 2.5px solid #fff; border-radius: 9px; pointer-events: none; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+      .tl-handle {
+        position: absolute; top: 0; bottom: 0; width: 28px; margin-left: -14px;
+        background: #fff; border-radius: 7px; cursor: ew-resize; z-index: 4;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .tl-handle::after { content: ""; width: 4px; height: 22px; border-radius: 2px; background: rgba(0,0,0,.45); box-shadow: 7px 0 0 rgba(0,0,0,.45); margin-left: -7px; }
+      .tl-del-handle {
+        position: absolute; top: 18px; bottom: 0; width: 22px; margin-left: -11px;
+        background: #ff5147; border-radius: 6px; cursor: ew-resize; z-index: 4;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .tl-del-handle::after { content: ""; width: 3px; height: 18px; border-radius: 2px; background: rgba(255,255,255,.85); }
+      .tl-playhead {
+        position: absolute; top: 0; bottom: 0; left: 50%; width: 2.5px; margin-left: -1.25px;
+        background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.8); pointer-events: none; z-index: 5;
+      }
+      .tl-layer { position: absolute; top: 18px; bottom: 0; left: 0; }
+      #edSegLayer, #edSplitLayer { position: absolute; top: 18px; bottom: 0; left: 0; right: 0; pointer-events: none; }
+      #edSegLayer .tl-seg, #edSplitLayer .tl-split-mark { pointer-events: auto; }
+      .tl-split-mark { cursor: ew-resize; }
+      .tl-split-hit { position: absolute; top: 0; bottom: 0; width: 26px; margin-left: -13px; background: transparent; cursor: ew-resize; z-index: 4; }
+      .tl-zoom {
+        position: absolute; right: 6px; bottom: 6px; z-index: 6;
+        display: flex; gap: 6px;
+      }
+      .tl-zoom button {
+        min-height: 30px; width: 30px; padding: 0; border-radius: 50%;
+        font-size: 16px; line-height: 1; background: rgba(20,20,24,.82);
+      }
+      .ed-topbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
+      .ed-topbar button { min-height: 36px; padding: 4px 14px; font-size: 12.5px; border-radius: 999px; }
+      .ed-topbar button svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .ed-bigplay {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: 68px; height: 68px; min-height: 68px; padding: 0; border-radius: 50%;
+        background: rgba(12,12,14,.62); border: 1.5px solid rgba(255,255,255,.75); color: #fff; z-index: 3;
+        backdrop-filter: blur(2px);
+      }
+      .ed-bigplay svg { width: 30px; height: 30px; fill: #fff; display: block; margin-left: 4px; }
+      .ed-scrubtime {
+        position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+        font-family: var(--mono); font-size: 26px; font-weight: 700; color: #fff;
+        background: rgba(0,0,0,.6); border-radius: 10px; padding: 2px 14px;
+        pointer-events: none; z-index: 4;
+      }
+      .ed-step { min-height: 36px; padding: 4px 10px; font-size: 11.5px; border-radius: 999px; font-family: var(--mono); }
+      .ed-segbar {
+        display: flex; align-items: center; gap: 8px; margin-top: 10px;
+        background: rgba(255,138,61,.1); border: 1px solid rgba(255,138,61,.45);
+        border-radius: 12px; padding: 8px 10px;
+      }
+      .ed-segbar .t { font-family: var(--mono); font-size: 12.5px; margin-right: auto; }
+      .ed-segbar button { min-height: 34px; padding: 4px 14px; font-size: 12.5px; border-radius: 9px; white-space: nowrap; }
+
+      /* ---------- export settings sheet ---------- */
+      .sheet-backdrop {
+        position: fixed; inset: 0; z-index: 40;
+        background: rgba(0,0,0,.62);
+        display: flex; align-items: flex-end; justify-content: center;
+      }
+      .sheet {
+        width: 100%; max-width: 680px; max-height: 88vh; overflow-y: auto;
+        background: #17171c; border: 1px solid var(--border); border-bottom: none;
+        border-radius: 22px 22px 0 0; padding: 18px 18px 26px;
+        animation: panelIn .3s ease both;
+      }
+      .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+      .sheet-head h3 { margin: 0; font-size: 16px; }
+      .sheet-head .x { min-height: 36px; width: 36px; padding: 0; border-radius: 50%; font-size: 17px; }
+      .sheet-group { margin-top: 14px; }
+      .sheet-group > p { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+      .xchips { display: flex; gap: 8px; flex-wrap: wrap; }
+      .xchip {
+        min-height: 40px; padding: 6px 16px; border-radius: 999px;
+        font-size: 13.5px; font-weight: 600;
+      }
+      .xchip small { font-size: 11px; opacity: .75; font-weight: 600; }
+      .xchip.active { background: var(--grad); border: none; color: #fff; }
+      .sheet-note { font-size: 12.5px; color: var(--warn); margin: 16px 0 12px; font-weight: 600; }
+      .sheet-note.fast { color: var(--ok); }
+      .tl-playhead::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top: 6px solid #fff; }
+      .tl-seg { position: absolute; top: 0; bottom: 0; pointer-events: none; border-left: 1px solid rgba(255,255,255,.14); }
+      .tl-seg .tl-seg-num { position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.85); background: rgba(0,0,0,.45); border-radius: 5px; padding: 0 5px; line-height: 1.6; font-family: var(--mono); }
+      .tl-seg.modified { background: rgba(255,138,61,.10); }
+      .tl-seg .tl-seg-badge { position: absolute; top: 3px; right: 4px; font-size: 9px; font-weight: 700; color: #1c0f00; background: var(--accent-2); border-radius: 5px; padding: 0 5px; line-height: 1.7; font-family: var(--mono); white-space: nowrap; }
+      .tl-seg.selected { box-shadow: inset 0 0 0 2px var(--accent-2); background: rgba(255,138,61,.13); }
+      .tl-seg.deleted { background: rgba(255,60,50,.32); }
+      .ed-seg-target { font-size: 12px; color: var(--muted); font-family: var(--mono); margin: 0 0 10px; }
+      .tl-seg.deleted .tl-seg-num { background: rgba(255,60,50,.75); color: #fff; }
+      .tl-split-mark { position: absolute; top: 0; bottom: 0; width: 2.5px; margin-left: -1.25px; background: var(--accent-2); box-shadow: 0 0 5px rgba(0,0,0,.7); pointer-events: none; z-index: 3; }
+      .tl-split-mark::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); border: 4.5px solid transparent; border-top: 5px solid var(--accent-2); }
+      .split-list { margin-top: 10px; }
+      .split-item, .seg-item { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-top: 1px solid rgba(255,255,255,.06); font-size: 13px; }
+      .split-item .t, .seg-item .t { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+      .split-item .x { margin-left: auto; min-height: 32px; min-width: 40px; padding: 2px 10px; font-size: 14px; border-radius: 9px; }
+      .seg-item { cursor: pointer; border-radius: 8px; }
+      .seg-item.selected { background: rgba(255,138,61,.12); box-shadow: inset 0 0 0 1px rgba(255,138,61,.5); }
+      .seg-item.is-deleted .t { color: var(--muted); text-decoration: line-through; }
+      .seg-item .st { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--ok); white-space: nowrap; }
+      .seg-item.is-deleted .st { color: var(--accent); }
+      .seg-item .mini { min-height: 32px; padding: 2px 12px; font-size: 12px; border-radius: 9px; white-space: nowrap; }
+      .split-empty { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+
+      .ed-toolbar { display: flex; gap: 6px; margin-top: 14px; }
+      .tool-btn {
+        flex: 1 1 0; flex-direction: column; gap: 3px;
+        min-height: 58px; padding: 7px 2px 5px;
+        font-size: 11.5px; font-weight: 600; border-radius: 13px;
+        color: var(--muted);
+      }
+      .tool-btn svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .tool-btn.active { color: var(--accent-2); border-color: rgba(255,138,61,.55); background: rgba(255,110,80,.1); }
+
+      .ed-group { border-top: 1px solid rgba(255,255,255,.06); padding: 16px 0 6px; margin-top: 16px; }
+      .ed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+      .ed-head h3 { font-size: 14.5px; margin: 0; font-weight: 700; }
+      .ed-head .val { color: var(--text); font-family: var(--mono); font-size: 13px; }
+      .ed-lab { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
+      .ed-lab span { color: var(--text); font-family: var(--mono); font-size: 12.5px; }
+      .ed-group input[type="range"] { width: 100%; height: 34px; accent-color: var(--accent); background: transparent; cursor: pointer; margin: 0; }
+      .ed-times { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+      .time-in {
+        width: 62px; min-height: 34px;
+        background: var(--panel-2); border: 1px solid var(--border);
+        color: var(--text); border-radius: 9px;
+        padding: 4px 6px; font-family: var(--mono); font-size: 12.5px; text-align: center;
+      }
+      .chip-btn { min-height: 34px; padding: 4px 16px; font-size: 12.5px; border-radius: 999px; }
+      .chip-btn[aria-pressed="true"] { background: var(--grad); border: none; color: #fff; }
+      .ed-group .btn-row { margin-top: 10px; }
+      .ed-group .btn-row > * { min-height: 44px; font-size: 13.5px; }
+
       @media (max-width: 480px) {
         h1 { font-size: 26px; }
         main { padding: 24px 14px 44px; }
@@ -258,6 +453,12 @@
   </head>
   <body>
     <main>
+      <nav class="tabbar" role="tablist" aria-label="モード切替">
+        <button type="button" class="tab-btn active" id="tabConvert" role="tab" aria-selected="true">動画変換</button>
+        <button type="button" class="tab-btn" id="tabEdit" role="tab" aria-selected="false">動画編集</button>
+      </nav>
+
+      <div id="viewConvert">
       <header class="hero">
         <p class="brand-sub">VIDEO CONVERTER</p>
         <h1>動画変換ツール</h1>
@@ -392,6 +593,229 @@
           <li>iPhone / iPad の選択画面ではすべてのファイルが表示されます。保存先から対応形式のファイルを選んでください</li>
         </ul>
       </details>
+      </div><!-- /viewConvert -->
+
+      <!-- ================= video editor ================= -->
+      <div id="viewEdit" class="hidden">
+        <div class="drop" id="edDrop">
+          <div class="dz-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.8L20 19"/><path d="M8.2 16.2L20 5"/></svg>
+          </div>
+          <p class="big">動画をドロップ</p>
+          <p class="small">MP4 / MOV / M4V / TS / MPG / WEBM …</p>
+          <label class="btn btn-primary" id="edPickBtn" for="edFileInput">Select <small>動画を選択</small></label>
+          <!-- No accept attribute, same as the converter: iOS greys
+               out files unreliably when a filter is present, so every
+               file stays selectable and edSelectFile() validates. -->
+          <input type="file" id="edFileInput" />
+        </div>
+
+        <section class="panel hidden" id="edPanel">
+          <div class="ed-topbar">
+            <button type="button" id="edUndoBtn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4 10h9a7 7 0 0 1 0 14h-3"/></svg>元に戻す</button>
+            <button type="button" id="edRedoBtn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5.5L20 10l-4.5 4.5"/><path d="M20 10h-9a7 7 0 0 0 0 14h3"/></svg>やり直し</button>
+            <button type="button" id="edFileResetBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9a8.5 8.5 0 1 1-.6 6.5"/><path d="M3.2 3.8v5.4h5.4"/></svg>リセット</button>
+          </div>
+          <div class="ed-stage">
+            <video class="preview ed-video" id="edVideo" playsinline preload="metadata"></video>
+            <button type="button" class="btn-primary ed-export" id="edExportBtn">書き出し</button>
+            <button type="button" class="ed-bigplay" id="edBigPlay" aria-label="再生"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+            <div class="ed-scrubtime hidden" id="edScrubTime">0:00.0</div>
+          </div>
+          <p class="preview-error hidden" id="edPreviewError" style="margin-top:12px">この形式はプレビュー再生できません（書き出しは可能です）</p>
+
+          <div class="ed-transport">
+            <button type="button" class="ed-play" id="edPlayBtn" aria-label="再生 / 一時停止">
+              <svg id="edIcoPlay" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="edIcoPause" class="hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+            </button>
+            <span class="ed-clock"><b id="edCurTime">0:00.0</b> / <span id="edTotTime">0:00.0</span></span>
+            <button type="button" class="ed-step" id="edBack1s" aria-label="1秒戻る">-1s</button>
+            <button type="button" class="ed-step" id="edBackFrame" aria-label="1コマ戻る">-1f</button>
+            <button type="button" class="ed-step" id="edFwdFrame" aria-label="1コマ進む">+1f</button>
+            <button type="button" class="ed-step" id="edFwd1s" aria-label="1秒進む">+1s</button>
+            <button type="button" id="edLoopBtn" class="chip-btn" aria-pressed="true">ループ再生</button>
+          </div>
+
+          <div class="ed-timeline" id="edTimeline">
+            <div class="tl-inner" id="edTlInner">
+              <div class="tl-content" id="edTlContent">
+                <div class="tl-ruler" id="edRuler"></div>
+                <div class="tl-strip" id="edStrip"></div>
+                <div id="edSegLayer"></div>
+                <div id="edSplitLayer"></div>
+              </div>
+              <div class="tl-playhead" id="edPlayhead"></div>
+              <div class="tl-zoom">
+                <button type="button" id="edZoomOut" aria-label="縮小">−</button>
+                <button type="button" id="edZoomIn" aria-label="拡大">＋</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ed-toolbar">
+            <button type="button" class="tool-btn" id="edToolSplit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.8L20 19"/><path d="M8.2 16.2L20 5"/><path d="M12 3v18" stroke-dasharray="2.5 2.5"/></svg>
+              分割
+            </button>
+            <button type="button" class="tool-btn" id="edToolDelete" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2"/><path d="M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/><path d="M10 11v6M14 11v6"/></svg>
+              <span id="edToolDeleteLabel">削除</span>
+            </button>
+            <button type="button" class="tool-btn" id="edToolAdjust" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg>
+              調整
+            </button>
+            <button type="button" class="tool-btn" id="edToolSpeed" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>
+              速度
+            </button>
+          </div>
+
+          <div class="ed-group hidden" id="edPanelAdjust">
+            <p class="ed-seg-target" id="edAdjSegInfo"></p>
+            <div class="ed-head">
+              <h3>明るさ</h3>
+              <span class="val" id="edBrightVal">0</span>
+            </div>
+            <input type="range" id="edBright" min="-100" max="500" step="1" value="0" aria-label="明るさ" />
+            <div class="ed-lab" aria-hidden="true"><span>-100</span><span>0</span><span>+500</span></div>
+            <div class="ed-head" style="margin-top:12px">
+              <h3>コントラスト</h3>
+              <span class="val" id="edContrastVal">0</span>
+            </div>
+            <input type="range" id="edContrast" min="-100" max="100" step="1" value="0" aria-label="コントラスト" />
+            <div class="ed-head" style="margin-top:12px">
+              <h3>彩度</h3>
+              <span class="val" id="edSatVal">0</span>
+            </div>
+            <input type="range" id="edSat" min="-100" max="100" step="1" value="0" aria-label="彩度" />
+            <div class="ed-head" style="margin-top:12px">
+              <h3>色温度</h3>
+              <span class="val" id="edTempVal">0</span>
+            </div>
+            <input type="range" id="edTemp" min="-100" max="100" step="1" value="0" aria-label="色温度" />
+            <div class="ed-lab" aria-hidden="true"><span>寒色</span><span>0</span><span>暖色</span></div>
+            <div class="ed-head" style="margin-top:12px">
+              <h3>シャープ</h3>
+              <span class="val" id="edSharpVal">0</span>
+            </div>
+            <input type="range" id="edSharp" min="0" max="100" step="1" value="0" aria-label="シャープ" />
+            <p class="split-empty">色温度とシャープはプレビュー近似です（書き出しで正確に反映されます）</p>
+            <div class="btn-row">
+              <button type="button" id="edAdjustReset">調整をリセット</button>
+            </div>
+          </div>
+
+          <div class="ed-group hidden" id="edPanelSpeed">
+            <p class="ed-seg-target" id="edSpeedSegInfo"></p>
+            <div class="ed-head">
+              <h3>再生速度</h3>
+              <span class="val" id="edSpeedVal">1.00x</span>
+            </div>
+            <input type="range" id="edSpeed" min="-100" max="100" step="1" value="0" aria-label="再生速度" />
+            <div class="ed-lab" aria-hidden="true"><span>0.1x</span><span>1x</span><span>10x</span></div>
+            <div class="xchips" style="margin-top:10px" id="edSpeedChips">
+              <button type="button" class="xchip" data-speed="0.1">0.1x</button>
+              <button type="button" class="xchip" data-speed="0.5">0.5x</button>
+              <button type="button" class="xchip" data-speed="1">1x</button>
+              <button type="button" class="xchip" data-speed="2">2x</button>
+              <button type="button" class="xchip" data-speed="5">5x</button>
+              <button type="button" class="xchip" data-speed="10">10x</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="sheet-backdrop hidden" id="edConfirmBackdrop">
+          <div class="sheet" role="alertdialog" aria-modal="true" aria-label="リセット確認">
+            <div class="sheet-head">
+              <h3>最初に戻りますか？</h3>
+            </div>
+            <p class="plan-detail" style="margin:0 0 18px">選択中の動画と編集内容はすべて破棄されます。</p>
+            <div class="btn-row">
+              <button type="button" id="edConfirmCancel">キャンセル</button>
+              <button type="button" class="btn-primary" id="edConfirmOk">リセットする</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sheet-backdrop hidden" id="edSheetBackdrop">
+          <div class="sheet" role="dialog" aria-modal="true" aria-label="書き出し設定">
+            <div class="sheet-head">
+              <h3>書き出し設定</h3>
+              <button type="button" class="x" id="edSheetClose" aria-label="閉じる">×</button>
+            </div>
+            <div class="sheet-group">
+              <p>解像度</p>
+              <div class="xchips" id="edResChips">
+                <button type="button" class="xchip" data-res="orig">元のまま</button>
+                <button type="button" class="xchip" data-res="1080">1080p</button>
+                <button type="button" class="xchip" data-res="720">720p</button>
+                <button type="button" class="xchip" data-res="480">480p</button>
+              </div>
+            </div>
+            <div class="sheet-group">
+              <p>フレームレート</p>
+              <div class="xchips" id="edFpsChips">
+                <button type="button" class="xchip" data-fps="0">元のまま</button>
+                <button type="button" class="xchip" data-fps="60">60 fps</button>
+                <button type="button" class="xchip" data-fps="30">30 fps</button>
+                <button type="button" class="xchip" data-fps="24">24 fps</button>
+              </div>
+            </div>
+            <div class="sheet-group">
+              <p>画質</p>
+              <div class="xchips" id="edCrfChips">
+                <button type="button" class="xchip" data-crf="18">高画質 <small>CRF 18</small></button>
+                <button type="button" class="xchip" data-crf="23">標準 <small>CRF 23</small></button>
+                <button type="button" class="xchip" data-crf="28">軽量 <small>CRF 28</small></button>
+              </div>
+            </div>
+            <div class="sheet-group">
+              <p>音声</p>
+              <div class="xchips" id="edAudioChips">
+                <button type="button" class="xchip" data-audio="orig">元のまま</button>
+                <button type="button" class="xchip" data-audio="128">128 kbps</button>
+                <button type="button" class="xchip" data-audio="64">64 kbps</button>
+                <button type="button" class="xchip" data-audio="mute">なし</button>
+              </div>
+            </div>
+            <p class="sheet-note" id="edSheetNote"></p>
+            <button type="button" class="btn-primary btn-block" id="edSheetStart">書き出し開始</button>
+          </div>
+        </div>
+
+        <section class="panel hidden" id="edProgressPanel">
+          <h2 id="edProgressTitle">書き出し中…</h2>
+          <div class="bar"><div id="edBarFill"></div></div>
+          <p class="status" id="edStatusText">準備中…</p>
+          <p class="status-sub" id="edStatusSub"></p>
+          <div style="margin-top:14px">
+            <button type="button" id="edCancelBtn" class="btn-block">Cancel</button>
+          </div>
+        </section>
+
+        <section class="panel hidden" id="edResultPanel">
+          <div class="done-head">
+            <svg class="done-mark" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
+            <h2>書き出し完了</h2>
+          </div>
+          <video class="preview" id="edOutVideo" controls playsinline preload="metadata"></video>
+          <table class="info" style="margin-bottom:14px">
+            <tr><th>出力ファイル</th><td id="edOutName">—</td></tr>
+            <tr><th>サイズ</th><td id="edOutSize">—</td></tr>
+          </table>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" id="edShareBtn">Share <small>共有して保存</small></button>
+            <a class="btn" id="edDownloadBtn" href="#" download>Download</a>
+          </div>
+          <div style="margin-top:14px">
+            <button type="button" id="edAgainBtn" class="btn-block">別の動画を編集</button>
+          </div>
+        </section>
+
+        <div class="error hidden" id="edErrorBox" role="alert"></div>
+      </div><!-- /viewEdit -->
     </main>
 
     <script src="data:application/javascript;base64,IWZ1bmN0aW9uKGUsdCl7Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzJiYib2JqZWN0Ij09dHlwZW9mIG1vZHVsZT9tb2R1bGUuZXhwb3J0cz10KCk6ImZ1bmN0aW9uIj09dHlwZW9mIGRlZmluZSYmZGVmaW5lLmFtZD9kZWZpbmUoW10sdCk6Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzP2V4cG9ydHMuRkZtcGVnV0FTTT10KCk6ZS5GRm1wZWdXQVNNPXQoKX0oc2VsZiwoKCk9PigoKT0+eyJ1c2Ugc3RyaWN0Ijt2YXIgZT17bTp7fSxkOih0LHMpPT57Zm9yKHZhciByIGluIHMpZS5vKHMscikmJiFlLm8odCxyKSYmT2JqZWN0LmRlZmluZVByb3BlcnR5KHQscix7ZW51bWVyYWJsZTohMCxnZXQ6c1tyXX0pfSx1OmU9PmUrIi5mZm1wZWcuanMifTtlLmc9ZnVuY3Rpb24oKXtpZigib2JqZWN0Ij09dHlwZW9mIGdsb2JhbFRoaXMpcmV0dXJuIGdsb2JhbFRoaXM7dHJ5e3JldHVybiB0aGlzfHxuZXcgRnVuY3Rpb24oInJldHVybiB0aGlzIikoKX1jYXRjaChlKXtpZigib2JqZWN0Ij09dHlwZW9mIHdpbmRvdylyZXR1cm4gd2luZG93fX0oKSxlLm89KGUsdCk9Pk9iamVjdC5wcm90b3R5cGUuaGFzT3duUHJvcGVydHkuY2FsbChlLHQpLGUucj1lPT57InVuZGVmaW5lZCIhPXR5cGVvZiBTeW1ib2wmJlN5bWJvbC50b1N0cmluZ1RhZyYmT2JqZWN0LmRlZmluZVByb3BlcnR5KGUsU3ltYm9sLnRvU3RyaW5nVGFnLHt2YWx1ZToiTW9kdWxlIn0pLE9iamVjdC5kZWZpbmVQcm9wZXJ0eShlLCJfX2VzTW9kdWxlIix7dmFsdWU6ITB9KX0sKCgpPT57dmFyIHQ7ZS5nLmltcG9ydFNjcmlwdHMmJih0PWUuZy5sb2NhdGlvbisiIik7dmFyIHM9ZS5nLmRvY3VtZW50O2lmKCF0JiZzJiYocy5jdXJyZW50U2NyaXB0JiYodD1zLmN1cnJlbnRTY3JpcHQuc3JjKSwhdCkpe3ZhciByPXMuZ2V0RWxlbWVudHNCeVRhZ05hbWUoInNjcmlwdCIpO2lmKHIubGVuZ3RoKWZvcih2YXIgYT1yLmxlbmd0aC0xO2E+LTEmJiF0Oyl0PXJbYS0tXS5zcmN9aWYoIXQpdGhyb3cgbmV3IEVycm9yKCJBdXRvbWF0aWMgcHVibGljUGF0aCBpcyBub3Qgc3VwcG9ydGVkIGluIHRoaXMgYnJvd3NlciIpO3Q9dC5yZXBsYWNlKC8jLiokLywiIikucmVwbGFjZSgvXD8uKiQvLCIiKS5yZXBsYWNlKC9cL1teXC9dKyQvLCIvIiksZS5wPXR9KSgpLGUuYj1kb2N1bWVudC5iYXNlVVJJfHxzZWxmLmxvY2F0aW9uLmhyZWY7dmFyIHQscz17fTtlLnIocyksZS5kKHMse0ZGRlNUeXBlOigpPT5uLEZGbXBlZzooKT0+aX0pLGZ1bmN0aW9uKGUpe2UuTE9BRD0iTE9BRCIsZS5FWEVDPSJFWEVDIixlLkZGUFJPQkU9IkZGUFJPQkUiLGUuV1JJVEVfRklMRT0iV1JJVEVfRklMRSIsZS5SRUFEX0ZJTEU9IlJFQURfRklMRSIsZS5ERUxFVEVfRklMRT0iREVMRVRFX0ZJTEUiLGUuUkVOQU1FPSJSRU5BTUUiLGUuQ1JFQVRFX0RJUj0iQ1JFQVRFX0RJUiIsZS5MSVNUX0RJUj0iTElTVF9ESVIiLGUuREVMRVRFX0RJUj0iREVMRVRFX0RJUiIsZS5FUlJPUj0iRVJST1IiLGUuRE9XTkxPQUQ9IkRPV05MT0FEIixlLlBST0dSRVNTPSJQUk9HUkVTUyIsZS5MT0c9IkxPRyIsZS5NT1VOVD0iTU9VTlQiLGUuVU5NT1VOVD0iVU5NT1VOVCJ9KHR8fCh0PXt9KSk7Y29uc3Qgcj0oKCk9PntsZXQgZT0wO3JldHVybigpPT5lKyt9KSgpLGE9KG5ldyBFcnJvcigidW5rbm93biBtZXNzYWdlIHR5cGUiKSxuZXcgRXJyb3IoImZmbXBlZyBpcyBub3QgbG9hZGVkLCBjYWxsIGBhd2FpdCBmZm1wZWcubG9hZCgpYCBmaXJzdCIpKSxvPW5ldyBFcnJvcigiY2FsbGVkIEZGbXBlZy50ZXJtaW5hdGUoKSIpO25ldyBFcnJvcigiZmFpbGVkIHRvIGltcG9ydCBmZm1wZWctY29yZS5qcyIpO2NsYXNzIGl7I2U9bnVsbDsjdD17fTsjcz17fTsjcj1bXTsjYT1bXTtsb2FkZWQ9ITE7I289KCk9Pnt0aGlzLiNlJiYodGhpcy4jZS5vbm1lc3NhZ2U9KHtkYXRhOntpZDplLHR5cGU6cyxkYXRhOnJ9fSk9Pntzd2l0Y2gocyl7Y2FzZSB0LkxPQUQ6dGhpcy5sb2FkZWQ9ITAsdGhpcy4jdFtlXShyKTticmVhaztjYXNlIHQuTU9VTlQ6Y2FzZSB0LlVOTU9VTlQ6Y2FzZSB0LkVYRUM6Y2FzZSB0LkZGUFJPQkU6Y2FzZSB0LldSSVRFX0ZJTEU6Y2FzZSB0LlJFQURfRklMRTpjYXNlIHQuREVMRVRFX0ZJTEU6Y2FzZSB0LlJFTkFNRTpjYXNlIHQuQ1JFQVRFX0RJUjpjYXNlIHQuTElTVF9ESVI6Y2FzZSB0LkRFTEVURV9ESVI6dGhpcy4jdFtlXShyKTticmVhaztjYXNlIHQuTE9HOnRoaXMuI3IuZm9yRWFjaCgoZT0+ZShyKSkpO2JyZWFrO2Nhc2UgdC5QUk9HUkVTUzp0aGlzLiNhLmZvckVhY2goKGU9PmUocikpKTticmVhaztjYXNlIHQuRVJST1I6dGhpcy4jc1tlXShyKX1kZWxldGUgdGhpcy4jdFtlXSxkZWxldGUgdGhpcy4jc1tlXX0pfTsjaT0oe3R5cGU6ZSxkYXRhOnR9LHM9W10sbyk9PnRoaXMuI2U/bmV3IFByb21pc2UoKChhLGkpPT57Y29uc3Qgbj1yKCk7dGhpcy4jZSYmdGhpcy4jZS5wb3N0TWVzc2FnZSh7aWQ6bix0eXBlOmUsZGF0YTp0fSxzKSx0aGlzLiN0W25dPWEsdGhpcy4jc1tuXT1pLG8/LmFkZEV2ZW50TGlzdGVuZXIoImFib3J0IiwoKCk9PntpKG5ldyBET01FeGNlcHRpb24oYE1lc3NhZ2UgIyAke259IHdhcyBhYm9ydGVkYCwiQWJvcnRFcnJvciIpKX0pLHtvbmNlOiEwfSl9KSk6UHJvbWlzZS5yZWplY3QoYSk7b24oZSx0KXsibG9nIj09PWU/dGhpcy4jci5wdXNoKHQpOiJwcm9ncmVzcyI9PT1lJiZ0aGlzLiNhLnB1c2godCl9b2ZmKGUsdCl7ImxvZyI9PT1lP3RoaXMuI3I9dGhpcy4jci5maWx0ZXIoKGU9PmUhPT10KSk6InByb2dyZXNzIj09PWUmJih0aGlzLiNhPXRoaXMuI2EuZmlsdGVyKChlPT5lIT09dCkpKX1sb2FkPSh7Y2xhc3NXb3JrZXJVUkw6cywuLi5yfT17fSx7c2lnbmFsOmF9PXt9KT0+KHRoaXMuI2V8fCh0aGlzLiNlPXM/bmV3IFdvcmtlcihuZXcgVVJMKHMsImZpbGU6Ly8vVXNlcnMvZm9jdXMvUHJvamVjdHMvZmZtcGVnLndhc20vcGFja2FnZXMvZmZtcGVnL2Rpc3QvZXNtL2NsYXNzZXMuanMiKSx7dHlwZToibW9kdWxlIn0pOm5ldyBXb3JrZXIobmV3IFVSTChlLnArZS51KDgxNCksZS5iKSx7dHlwZTp2b2lkIDB9KSx0aGlzLiNvKCkpLHRoaXMuI2koe3R5cGU6dC5MT0FELGRhdGE6cn0sdm9pZCAwLGEpKTtleGVjPShlLHM9LTEse3NpZ25hbDpyfT17fSk9PnRoaXMuI2koe3R5cGU6dC5FWEVDLGRhdGE6e2FyZ3M6ZSx0aW1lb3V0OnN9fSx2b2lkIDAscik7ZmZwcm9iZT0oZSxzPS0xLHtzaWduYWw6cn09e30pPT50aGlzLiNpKHt0eXBlOnQuRkZQUk9CRSxkYXRhOnthcmdzOmUsdGltZW91dDpzfX0sdm9pZCAwLHIpO3Rlcm1pbmF0ZT0oKT0+e2NvbnN0IGU9T2JqZWN0LmtleXModGhpcy4jcyk7Zm9yKGNvbnN0IHQgb2YgZSl0aGlzLiNzW3RdKG8pLGRlbGV0ZSB0aGlzLiNzW3RdLGRlbGV0ZSB0aGlzLiN0W3RdO3RoaXMuI2UmJih0aGlzLiNlLnRlcm1pbmF0ZSgpLHRoaXMuI2U9bnVsbCx0aGlzLmxvYWRlZD0hMSl9O3dyaXRlRmlsZT0oZSxzLHtzaWduYWw6cn09e30pPT57Y29uc3QgYT1bXTtyZXR1cm4gcyBpbnN0YW5jZW9mIFVpbnQ4QXJyYXkmJmEucHVzaChzLmJ1ZmZlciksdGhpcy4jaSh7dHlwZTp0LldSSVRFX0ZJTEUsZGF0YTp7cGF0aDplLGRhdGE6c319LGEscil9O21vdW50PShlLHMscik9PnRoaXMuI2koe3R5cGU6dC5NT1VOVCxkYXRhOntmc1R5cGU6ZSxvcHRpb25zOnMsbW91bnRQb2ludDpyfX0sW10pO3VubW91bnQ9ZT0+dGhpcy4jaSh7dHlwZTp0LlVOTU9VTlQsZGF0YTp7bW91bnRQb2ludDplfX0sW10pO3JlYWRGaWxlPShlLHM9ImJpbmFyeSIse3NpZ25hbDpyfT17fSk9PnRoaXMuI2koe3R5cGU6dC5SRUFEX0ZJTEUsZGF0YTp7cGF0aDplLGVuY29kaW5nOnN9fSx2b2lkIDAscik7ZGVsZXRlRmlsZT0oZSx7c2lnbmFsOnN9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LkRFTEVURV9GSUxFLGRhdGE6e3BhdGg6ZX19LHZvaWQgMCxzKTtyZW5hbWU9KGUscyx7c2lnbmFsOnJ9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LlJFTkFNRSxkYXRhOntvbGRQYXRoOmUsbmV3UGF0aDpzfX0sdm9pZCAwLHIpO2NyZWF0ZURpcj0oZSx7c2lnbmFsOnN9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LkNSRUFURV9ESVIsZGF0YTp7cGF0aDplfX0sdm9pZCAwLHMpO2xpc3REaXI9KGUse3NpZ25hbDpzfT17fSk9PnRoaXMuI2koe3R5cGU6dC5MSVNUX0RJUixkYXRhOntwYXRoOmV9fSx2b2lkIDAscyk7ZGVsZXRlRGlyPShlLHtzaWduYWw6c309e30pPT50aGlzLiNpKHt0eXBlOnQuREVMRVRFX0RJUixkYXRhOntwYXRoOmV9fSx2b2lkIDAscyl9dmFyIG47cmV0dXJuIGZ1bmN0aW9uKGUpe2UuTUVNRlM9Ik1FTUZTIixlLk5PREVGUz0iTk9ERUZTIixlLk5PREVSQVdGUz0iTk9ERVJBV0ZTIixlLklEQkZTPSJJREJGUyIsZS5XT1JLRVJGUz0iV09SS0VSRlMiLGUuUFJPWFlGUz0iUFJPWFlGUyJ9KG58fChuPXt9KSksc30pKCkpKTsKLy8jIHNvdXJjZU1hcHBpbmdVUkw9ZmZtcGVnLmpzLm1hcA=="></script>
@@ -3629,6 +4053,1435 @@
         }
         againBtn.addEventListener('click', resetAll);
         resetBtn.addEventListener('click', function () { if (!busy) resetAll(); });
+
+        /* ============================================================
+           Video editor tab
+           Shares EVERYTHING with the converter: the same FFmpeg
+           instance (loadFFmpeg / engine cache / preload), the same
+           helpers (probeAccessiblePath, parseStreams via logBuffer,
+           shareBlobFile with its iOS size guard). No second engine
+           is ever loaded.
+           ============================================================ */
+
+        var tabConvert = $('tabConvert'), tabEdit = $('tabEdit');
+        var viewConvert = $('viewConvert'), viewEdit = $('viewEdit');
+        function showTab(edit) {
+          viewConvert.classList.toggle('hidden', edit);
+          viewEdit.classList.toggle('hidden', !edit);
+          tabConvert.classList.toggle('active', !edit);
+          tabEdit.classList.toggle('active', edit);
+          tabConvert.setAttribute('aria-selected', edit ? 'false' : 'true');
+          tabEdit.setAttribute('aria-selected', edit ? 'true' : 'false');
+          if (edit && edVideo && !edVideo.paused) { /* keep playing */ }
+          if (!edit && edVideo) { try { edVideo.pause(); } catch (e) {} }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        tabConvert.addEventListener('click', function () { showTab(false); });
+        tabEdit.addEventListener('click', function () { showTab(true); });
+
+        var edDrop = $('edDrop'), edFileInput = $('edFileInput');
+        var edPanel = $('edPanel'), edVideo = $('edVideo'), edPreviewError = $('edPreviewError');
+        var edErrorBox = $('edErrorBox');
+        var edProgressPanel = $('edProgressPanel'), edProgressTitle = $('edProgressTitle');
+        var edBarFill = $('edBarFill'), edStatusText = $('edStatusText'), edStatusSub = $('edStatusSub');
+        var edExportBtn = $('edExportBtn'), edCancelBtn = $('edCancelBtn');
+        var edResultPanel = $('edResultPanel'), edOutVideo = $('edOutVideo');
+        var edShareBtn = $('edShareBtn'), edDownloadBtn = $('edDownloadBtn'), edAgainBtn = $('edAgainBtn');
+        var edBright = $('edBright'), edBrightVal = $('edBrightVal');
+        var edContrast = $('edContrast'), edContrastVal = $('edContrastVal');
+        var edSat = $('edSat'), edSatVal = $('edSatVal');
+        var edTemp = $('edTemp'), edTempVal = $('edTempVal');
+        var edSharp = $('edSharp'), edSharpVal = $('edSharpVal');
+        var edSpeedRange = $('edSpeed'), edSpeedVal = $('edSpeedVal');
+        var edSpeed = 1; // speed of the segment currently under the playhead (preview), 0.1 .. 10
+        var edLoopBtn = $('edLoopBtn');
+
+        var ED_OK_EXT = ['mp4', 'mov', 'm4v', 'ts', 'm2ts', 'mts', 'mpg', 'mpeg', 'vob', 'm2v', 'webm', 'mkv', 'avi', '3gp'];
+        var edFile = null, edExt = '', edURL = null, edDuration = 0;
+        var edLoop = true;
+        var edSplits = [];        // sorted split times (sec)
+        var edSplitHistory = [];  // split times in the order they were added (for undo)
+        var edDeletedSegs = {};   // segment index -> true (indices in the CURRENT segmentation)
+        var edSegSettings = [];   // per-segment {bright,contrast,sat,temp,sharp,speed}, index-aligned with segments
+        var edPreviewSegIdx = -1; // segment index currently applied to the preview
+        var edSelectedSeg = -1;   // selected segment index, -1 = none
+        var edExporting = false, edCancelled = false, edRunId = 0;
+        var edResultBlob = null, edResultURL = null, edOutName = 'edited.mp4', edOutDuration = 0;
+        var edProgressFor = null;
+
+        function showEdError(msg) { edErrorBox.textContent = msg; edErrorBox.classList.remove('hidden'); }
+        function hideEdError() { edErrorBox.classList.add('hidden'); edErrorBox.textContent = ''; }
+        function edFmtT(sec) {
+          if (!isFinite(sec) || sec == null || sec < 0) sec = 0;
+          var m = Math.floor(sec / 60), s = sec - m * 60;
+          return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+        }
+        function edParseT(str) {
+          str = String(str == null ? '' : str).trim();
+          if (!str) return null;
+          var parts = str.split(':'), v = 0;
+          for (var i = 0; i < parts.length; i++) {
+            var n = parseFloat(parts[i]);
+            if (!isFinite(n)) return null;
+            v = v * 60 + n;
+          }
+          return v;
+        }
+        function f3(x) { return (Math.round(x * 1000) / 1000).toFixed(3); }
+        function edCheckCancel() { if (edCancelled) throw new Error('__cancelled__'); }
+
+        /* ---- per-segment settings model ----
+           Each segment (interval between split bounds) owns its
+           own {bright,contrast,sat,temp,sharp,speed}. The array is
+           index-aligned with edSegBounds()-1. Split add duplicates
+           the parent setting to both children; split remove keeps
+           the LEFT setting; split drag moves no settings (they stay
+           attached to their side). Deleted segments keep theirs. */
+        function edDefSeg() { return { bright: 0, contrast: 0, sat: 0, temp: 0, sharp: 0, speed: 1 }; }
+        function edCopySeg(s) { return { bright: s.bright || 0, contrast: s.contrast || 0, sat: s.sat || 0, temp: s.temp || 0, sharp: s.sharp || 0, speed: (s.speed && isFinite(s.speed)) ? s.speed : 1 }; }
+        function edEnsureSegSettings() {
+          var n = (typeof edSegCount === 'function') ? edSegCount() : 1;
+          if (!Array.isArray(edSegSettings)) edSegSettings = [];
+          while (edSegSettings.length < n) edSegSettings.push(edDefSeg());
+          if (edSegSettings.length > n) edSegSettings.length = n;
+          for (var i = 0; i < edSegSettings.length; i++) if (!edSegSettings[i]) edSegSettings[i] = edDefSeg();
+        }
+        function edSegSetting(idx) {
+          edEnsureSegSettings();
+          if (idx == null || idx < 0) idx = 0;
+          if (idx >= edSegSettings.length) idx = edSegSettings.length - 1;
+          return edSegSettings[idx];
+        }
+        function edSelIdx() {
+          var n = edSegCount();
+          if (edSelectedSeg >= 0 && edSelectedSeg < n) return edSelectedSeg;
+          var idx = edDuration ? edSegIndexAt(edVideo.currentTime || 0) : 0;
+          edSelectedSeg = idx;
+          return idx;
+        }
+        function edPreviewIdx() { return edDuration ? edSegIndexAt(edVideo.currentTime || 0) : edSelIdx(); }
+        function edSegAdjIsDefault(s) { return !s || (s.bright === 0 && s.contrast === 0 && s.sat === 0 && s.temp === 0 && s.sharp === 0); }
+        function edSegIsModified(s) { return !!s && (!edSegAdjIsDefault(s) || s.speed !== 1); }
+        function edAllSegsDefault() {
+          edEnsureSegSettings();
+          for (var i = 0; i < edSegSettings.length; i++) if (edSegIsModified(edSegSettings[i])) return false;
+          return true;
+        }
+        function edSegRangeText(idx) {
+          var b = edSegBounds();
+          if (!b.length || idx < 0 || idx >= b.length - 1) return '';
+          return '区間 ' + (idx + 1) + ' · ' + edFmtT(b[idx]) + ' – ' + edFmtT(b[idx + 1]);
+        }
+        function edUpdateSegTargetInfo() {
+          var eff = (edSelectedSeg >= 0 && edSelectedSeg < edSegCount()) ? edSelectedSeg : (edDuration ? edSegIndexAt(edVideo.currentTime || 0) : 0);
+          var txt = edDuration ? edSegRangeText(eff) : '';
+          var aEl = $('edAdjSegInfo'); if (aEl) aEl.textContent = txt;
+          var sEl = $('edSpeedSegInfo'); if (sEl) sEl.textContent = txt;
+        }
+        function edApplyPreview() {
+          if (!edFile || !edDuration) { edVideo.style.filter = ''; return; }
+          var idx = edPreviewIdx();
+          edPreviewSegIdx = idx;
+          var s = edSegSetting(idx);
+          if (edSegAdjIsDefault(s)) {
+            edVideo.style.filter = '';
+          } else {
+            var m = edBrightnessMap(s.bright);
+            var parts = [];
+            if (s.bright !== 0) parts.push('brightness(' + m.previewBrightness.toFixed(3) + ')');
+            var cF = (s.bright !== 0 ? m.previewContrast : 1) * (1 + s.contrast / 100);
+            if (Math.abs(cF - 1) > 0.001) parts.push('contrast(' + cF.toFixed(3) + ')');
+            if (s.sat !== 0) parts.push('saturate(' + (1 + s.sat / 100).toFixed(3) + ')');
+            if (s.temp > 0) parts.push('sepia(' + (s.temp / 100 * 0.45).toFixed(3) + ')');
+            else if (s.temp < 0) parts.push('hue-rotate(' + (s.temp * 0.12).toFixed(1) + 'deg) saturate(' + (1 + s.temp / 400).toFixed(3) + ')');
+            edVideo.style.filter = parts.join(' ');
+          }
+          edSpeed = s.speed;
+          try { edVideo.playbackRate = s.speed; edVideo.defaultPlaybackRate = s.speed; } catch (e) {}
+        }
+        function edSyncSegPanel() {
+          edEnsureSegSettings();
+          var idx = edSelIdx();
+          var s = edSegSetting(idx);
+          edBright.value = String(s.bright);
+          edContrast.value = String(s.contrast);
+          edSat.value = String(s.sat);
+          edTemp.value = String(s.temp);
+          edSharp.value = String(s.sharp);
+          edSpeedRange.value = edSliderFromSpeed(s.speed);
+          edBrightVal.textContent = (s.bright > 0 ? '+' : '') + s.bright;
+          edContrastVal.textContent = (s.contrast > 0 ? '+' : '') + s.contrast;
+          edSatVal.textContent = (s.sat > 0 ? '+' : '') + s.sat;
+          edTempVal.textContent = (s.temp > 0 ? '+' : '') + s.temp;
+          edSharpVal.textContent = String(s.sharp);
+          edSpeedVal.textContent = s.speed.toFixed(2) + 'x';
+          var chips = $('edSpeedChips').querySelectorAll('[data-speed]');
+          for (var i = 0; i < chips.length; i++) {
+            chips[i].classList.toggle('active', Math.abs(parseFloat(chips[i].getAttribute('data-speed')) - s.speed) < 0.01);
+          }
+          edUpdateSegTargetInfo();
+          edApplyPreview();
+        }
+
+        /* ---- brightness mapping (ONE shared definition) ----
+           The slider (-100..+500) is mapped the way the iPhone
+           Photos app's Brightness behaves: not a flat additive
+           lift, but a gamma / tone-curve lift of the midtones —
+           shadows keep their detail and the whole frame opens
+           up softly. Export (FFmpeg eq) is gamma-led with only a
+           small brightness offset. The preview approximates the
+           SAME gamma lift with a brightness+contrast pair fitted
+           to it (contrast eases off as gamma rises, so highlights
+           roll off instead of clipping like a plain brightness()
+           lift would), driven by these same numbers so preview
+           and export track each other.
+           Up to +100 the curve is EXACTLY the original one
+           (gamma 1.90 / eq brightness 0.10 / preview 1.55 x 0.80),
+           so existing habits carry over. Above +100 an ease-out
+           extension (quick at first, flattening towards the top)
+           takes gamma to at most 3.60 and eq brightness to at
+           most 0.35 at +500 — very bright, but highlights roll
+           off instead of blowing out to flat white. */
+        function edBrightnessMap(v) {
+          if (v <= 100) {
+            var t = v / 100;
+            return {
+              gamma: t >= 0 ? 1 + 0.9 * t : 1 + 0.55 * t,          // eq gamma: 0.45 .. 1.90
+              eqBrightness: t >= 0 ? 0.10 * t : 0.08 * t,          // eq brightness: small only
+              previewBrightness: t >= 0 ? 1 + 0.55 * t : 1 + 0.50 * t,
+              previewContrast: t >= 0 ? 1 - 0.20 * t : 1 - 0.10 * t
+            };
+          }
+          var u = (v - 100) / 400;              // 0..1 across +100..+500
+          var c = 1 - (1 - u) * (1 - u);        // ease-out: fine low, flattening high
+          return {
+            gamma: 1.90 + 1.70 * c,             // → 3.60 at +500
+            eqBrightness: 0.10 + 0.25 * c,      // → 0.35 at +500
+            previewBrightness: 1.55 + 1.65 * c, // → 3.20 at +500
+            previewContrast: 0.80 - 0.25 * c    // → 0.55 at +500
+          };
+        }
+        /* ---- 調整 (adjust): brightness / contrast / saturation /
+           temperature / sharpness. Preview composes ONE CSS filter
+           from the brightness map (unchanged) × contrast × saturate,
+           plus a sepia/hue approximation for temperature; sharpness
+           is export-only. Export maps them to eq (gamma/brightness/
+           contrast/saturation) + colortemperature + unsharp. ---- */
+        function edAdjValues() {
+          // Adjustment of the SELECTED segment (panels edit only it).
+          var s = edSegSetting(edSelIdx());
+          return { bright: s.bright, contrast: s.contrast, sat: s.sat, temp: s.temp, sharp: s.sharp };
+        }
+        function edAdjIsDefault(a) {
+          return a.bright === 0 && a.contrast === 0 && a.sat === 0 && a.temp === 0 && a.sharp === 0;
+        }
+        function edApplyBrightness() {
+          // Sliders are the view of the selected segment: write
+          // through to it, refresh labels/badges, and re-apply the
+          // preview from the segment under the playhead.
+          var s = edSegSetting(edSelIdx());
+          s.bright = parseInt(edBright.value, 10) || 0;
+          s.contrast = parseInt(edContrast.value, 10) || 0;
+          s.sat = parseInt(edSat.value, 10) || 0;
+          s.temp = parseInt(edTemp.value, 10) || 0;
+          s.sharp = parseInt(edSharp.value, 10) || 0;
+          edBrightVal.textContent = (s.bright > 0 ? '+' : '') + s.bright;
+          edContrastVal.textContent = (s.contrast > 0 ? '+' : '') + s.contrast;
+          edSatVal.textContent = (s.sat > 0 ? '+' : '') + s.sat;
+          edTempVal.textContent = (s.temp > 0 ? '+' : '') + s.temp;
+          edSharpVal.textContent = String(s.sharp);
+          edRenderSplitUI();
+          edApplyPreview();
+        }
+        [edBright, edContrast, edSat, edTemp, edSharp].forEach(function (el) {
+          el.addEventListener('input', edApplyBrightness);
+        });
+        $('edAdjustReset').addEventListener('click', function () {
+          if (edAdjIsDefault(edAdjValues())) return;
+          edHistPush();
+          edBright.value = '0'; edContrast.value = '0'; edSat.value = '0'; edTemp.value = '0'; edSharp.value = '0';
+          edApplyBrightness();
+        });
+
+        /* ---- speed (0.1x .. 10x, log-scale slider) ---- */
+        function edSpeedFromSlider(v) { return Math.pow(10, (parseInt(v, 10) || 0) / 100); }
+        function edSliderFromSpeed(s) { return String(Math.round(100 * Math.log(s) / Math.LN10)); }
+        function edApplySpeed() {
+          // Slider is the view of the SELECTED segment's speed.
+          var s = edSegSetting(edSelIdx());
+          s.speed = Math.max(0.1, Math.min(10, edSpeedFromSlider(edSpeedRange.value)));
+          edSpeedVal.textContent = s.speed.toFixed(2) + 'x';
+          var chips = $('edSpeedChips').querySelectorAll('[data-speed]');
+          for (var i = 0; i < chips.length; i++) {
+            chips[i].classList.toggle('active', Math.abs(parseFloat(chips[i].getAttribute('data-speed')) - s.speed) < 0.01);
+          }
+          edRenderSplitUI();
+          edApplyPreview();
+        }
+        edSpeedRange.addEventListener('input', edApplySpeed);
+        $('edSpeedChips').addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('[data-speed]') : null;
+          if (!b) return;
+          var s = parseFloat(b.getAttribute('data-speed'));
+          if (!isFinite(s)) return;
+          if (Math.abs(s - edSegSetting(edSelIdx()).speed) >= 0.01) edHistPush();
+          edSpeedRange.value = edSliderFromSpeed(s);
+          edApplySpeed();
+        });
+        // atempo accepts only a limited range per stage, so split
+        // the factor into n stages of speed^(1/n), each within
+        // 0.5..2.0 — the product is exactly the requested speed
+        // (0.1x -> 4 stages of ~0.5623, 10x -> 4 stages of ~1.7783).
+        function edAtempoChain(speed) {
+          if (speed === 1) return [];
+          var n = Math.max(1, Math.ceil(Math.abs(Math.log(speed) / Math.LN2)));
+          var per = Math.pow(speed, 1 / n);
+          var out = [];
+          for (var i = 0; i < n; i++) out.push('atempo=' + per.toFixed(5));
+          return out;
+        }
+
+        /* ============================================================
+           CapCut-style timeline / transport / tool panels
+           The timeline is the primary control: the filmstrip,
+           playhead, split markers / segment overlays and the
+           delete zone. There is NO trim anymore: editing always
+           targets the whole video (0..duration); splitting at the
+           playhead creates segments, and deleting segments (plus
+           the optional cut-delete range) is what export removes.
+           ============================================================ */
+        var edTlInner = $('edTlInner'), edStrip = $('edStrip');
+        var edSegLayer = $('edSegLayer'), edSplitLayer = $('edSplitLayer');
+        var edPlayhead = $('edPlayhead');
+        var edPlayBtn = $('edPlayBtn'), edIcoPlay = $('edIcoPlay'), edIcoPause = $('edIcoPause');
+        var edCurTime = $('edCurTime'), edTotTime = $('edTotTime');
+        var edPanelAdjust = $('edPanelAdjust'), edPanelSpeed = $('edPanelSpeed');
+        var edToolSplit = $('edToolSplit'), edToolDelete = $('edToolDelete'), edToolDeleteLabel = $('edToolDeleteLabel');
+        var edToolAdjust = $('edToolAdjust'), edToolSpeed = $('edToolSpeed');
+        var edTool = 'none';
+        var edDrag = null;
+
+        function edPct(t) { return edDuration > 0 ? Math.max(0, Math.min(100, t / edDuration * 100)) : 0; }
+
+        /* ---- split / segment model ----
+           Segments are the intervals between consecutive bounds
+           [0, ...edSplits, duration]. edDeletedSegs is keyed by
+           segment INDEX, so whenever the split set changes the
+           deleted flags are remapped by time overlap (a segment
+           stays deleted when its midpoint was inside a segment
+           that was deleted before the change). */
+        function edSegBounds() {
+          var b = [0];
+          edSplits.slice().sort(function (a, c) { return a - c; }).forEach(function (t) { b.push(t); });
+          b.push(edDuration);
+          return b;
+        }
+        function edSegCount() { return Math.max(1, edSegBounds().length - 1); }
+        function edSegIndexAt(t) {
+          var b = edSegBounds();
+          for (var i = 0; i < b.length - 1; i++) {
+            if (t >= b[i] && t < b[i + 1]) return i;
+          }
+          return b.length - 2;
+        }
+        function edDeletedIntervals() {
+          var b = edSegBounds(), out = [];
+          for (var i = 0; i < b.length - 1; i++) {
+            if (edDeletedSegs[i]) out.push([b[i], b[i + 1]]);
+          }
+          return out;
+        }
+        function edRemapDeleted(intervals) {
+          var b = edSegBounds();
+          edDeletedSegs = {};
+          for (var i = 0; i < b.length - 1; i++) {
+            var mid = (b[i] + b[i + 1]) / 2;
+            for (var j = 0; j < intervals.length; j++) {
+              if (mid > intervals[j][0] + 0.001 && mid < intervals[j][1] - 0.001) { edDeletedSegs[i] = true; break; }
+            }
+          }
+        }
+        // Final kept ranges for preview AND export, computed one
+        // way everywhere: whole video minus the deleted segments.
+        // Sorted, non-overlapping.
+        function edKeptSegments() {
+          if (!edDuration) return [];
+          var dels = edDeletedIntervals();
+          dels.sort(function (a, c) { return a[0] - c[0]; });
+          var kept = [], cur = 0;
+          dels.forEach(function (d) {
+            if (d[0] - cur >= 0.05) kept.push([cur, Math.min(d[0], edDuration)]);
+            cur = Math.max(cur, d[1]);
+          });
+          if (edDuration - cur >= 0.05) kept.push([cur, edDuration]);
+          return kept;
+        }
+        function edRenderSplitUI() {
+          // timeline markers + segment overlays
+          while (edSplitLayer.firstChild) edSplitLayer.removeChild(edSplitLayer.firstChild);
+          while (edSegLayer.firstChild) edSegLayer.removeChild(edSegLayer.firstChild);
+          if (edDuration > 0) {
+            var b = edSegBounds();
+            edEnsureSegSettings();
+            for (var i = 0; i < b.length - 1; i++) {
+              var seg = document.createElement('div');
+              var mod = edSegIsModified(edSegSettings[i]);
+              seg.className = 'tl-seg' + (mod ? ' modified' : '') + (edDeletedSegs[i] ? ' deleted' : '') + (i === edSelectedSeg ? ' selected' : '');
+              seg.setAttribute('data-start', b[i]);
+              seg.setAttribute('data-end', b[i + 1]);
+              seg.style.left = edX(b[i]) + 'px';
+              seg.style.width = Math.max(0, (b[i + 1] - b[i]) * edPps) + 'px';
+              var num = document.createElement('span');
+              num.className = 'tl-seg-num';
+              num.textContent = String(i + 1);
+              seg.appendChild(num);
+              if (mod) {
+                var badge = document.createElement('span');
+                badge.className = 'tl-seg-badge';
+                badge.textContent = edSegSettings[i].speed !== 1 ? String(parseFloat(edSegSettings[i].speed.toFixed(2))) + 'x' : '調整';
+                seg.appendChild(badge);
+              }
+              edSegLayer.appendChild(seg);
+            }
+            edSplits.forEach(function (t, sIdx) {
+              var hit = document.createElement('div');
+              hit.className = 'tl-split-hit';
+              hit.setAttribute('data-split-idx', String(sIdx));
+              hit.setAttribute('data-t', t);
+              hit.style.left = edX(t) + 'px';
+              var mk = document.createElement('div');
+              mk.className = 'tl-split-mark';
+              mk.style.left = '50%';
+              hit.appendChild(mk);
+              edSplitLayer.appendChild(hit);
+            });
+          }
+          edSyncDeleteBtn();
+          if (edDuration) edUpdateSegTargetInfo();
+        }
+        /* ---- toolbar 削除 button: deletes the selected segment,
+           or restores it when the selected segment is deleted ---- */
+        function edSyncDeleteBtn() {
+          var has = !!edDuration && edSelectedSeg >= 0 && edSelectedSeg < edSegCount();
+          edToolDelete.disabled = !has || edExporting;
+          var del = has && !!edDeletedSegs[edSelectedSeg];
+          edToolDeleteLabel.textContent = del ? '戻す' : '削除';
+          edToolDelete.classList.toggle('active', del);
+        }
+        edToolDelete.addEventListener('click', function () {
+          if (edSelectedSeg < 0) return;
+          edSetSegDeleted(edSelectedSeg, !edDeletedSegs[edSelectedSeg]);
+        });
+        function edSetSegDeleted(idx, del) {
+          if (idx < 0 || idx >= edSegCount()) return;
+          if (del) {
+            var keptN = 0;
+            for (var i = 0; i < edSegCount(); i++) if (!edDeletedSegs[i]) keptN++;
+            if (keptN <= 1) { showEdError('すべては削除できません'); return; }
+          }
+          if (!!edDeletedSegs[idx] === del) return;
+          edHistPush();
+          if (del) {
+            edDeletedSegs[idx] = true;
+          } else {
+            delete edDeletedSegs[idx];
+          }
+          hideEdError();
+          edRenderSplitUI();
+          edSyncTimeline();
+        }
+        function edDoSplit() {
+          if (!edDuration || edExporting) return;
+          var t = Math.round((edVideo.currentTime || 0) * 10) / 10;
+          if (t < 0.1 || t > edDuration - 0.1) { showEdError('先頭・末尾ギリギリでは分割できません'); return; }
+          for (var i = 0; i < edSplits.length; i++) {
+            if (Math.abs(edSplits[i] - t) < 0.1) { showEdError('分割点が近すぎます'); return; }
+          }
+          edHistPush();
+          var intervals = edDeletedIntervals();
+          var beforeCount = edSegCount();
+          var parentIdx = edSegIndexAt(t);
+          edEnsureSegSettings();
+          var parentSetting = edCopySeg(edSegSetting(parentIdx));
+          edSplits.push(t);
+          edSplitHistory.push(t);
+          edSplits.sort(function (a, c) { return a - c; });
+          // Both children inherit the parent segment's setting.
+          edSegSettings.splice(parentIdx, 1, parentSetting, edCopySeg(parentSetting));
+          edRemapDeleted(intervals);
+          edSelectedSeg = edSegIndexAt(t + 0.05);
+          if (edSelectedSeg >= beforeCount) edSelectedSeg = beforeCount - 1;
+          hideEdError();
+          try { edVideo.pause(); } catch (e) {}
+          edRenderSplitUI();
+          edSyncSegPanel();
+          edSyncTimeline();
+        }
+        function edRemoveSplit(idx) {
+          if (idx < 0 || idx >= edSplits.length) return;
+          edHistPush();
+          var intervals = edDeletedIntervals();
+          var removedT = edSplits[idx];
+          edSplits.splice(idx, 1);
+          // Merged segment keeps the LEFT segment's setting.
+          if (edSegSettings.length > idx + 1) edSegSettings.splice(idx + 1, 1);
+          var hi = edSplitHistory.indexOf(removedT);
+          if (hi !== -1) edSplitHistory.splice(hi, 1);
+          edRemapDeleted(intervals);
+          edEnsureSegSettings();
+          if (edSelectedSeg >= edSegCount()) edSelectedSeg = edSegCount() - 1;
+          edRenderSplitUI();
+          edSyncSegPanel();
+          edSyncTimeline();
+        }
+
+
+        /* ============================================================
+           Scrolling timeline (center-fixed playhead) + zoom + ruler,
+           segment context bar, and Undo/Redo history for ALL edits
+           (split add/remove/move, segment delete/restore, cut range,
+           brightness). The playhead stays at the viewport centre;
+           the content layer scrolls under it. px-per-second
+           (edPps) is set by pinch / +/- buttons between the fit
+           zoom and 160 px/s.
+           ============================================================ */
+        var edTlContent = $('edTlContent'), edRuler = $('edRuler');
+        var edBigPlay = $('edBigPlay'), edScrubTimeEl = $('edScrubTime');
+        var edPps = 0, edFitPps = 0, edTlTx = 0, edStripTimer = null;
+        var edScrubbing = false, edHistPendingSplit = null, edPendingSnap = null;
+
+        function edPad() { return edTlInner.clientWidth / 2; }
+        function edX(t) { return edPad() + t * edPps; }
+        function edContentW() { return edPad() * 2 + edDuration * edPps; }
+        function edTimeFromClientX(clientX) {
+          var r = edTlInner.getBoundingClientRect();
+          return Math.max(0, Math.min(edDuration, (clientX - r.left - edTlTx - edPad()) / (edPps || 1)));
+        }
+        function edRenderRuler() {
+          while (edRuler.firstChild) edRuler.removeChild(edRuler.firstChild);
+          if (!edDuration || !edPps) return;
+          var steps = [0.1, 0.5, 1, 2, 5, 10, 15, 30, 60, 120];
+          var step = steps[steps.length - 1];
+          for (var i = 0; i < steps.length; i++) { if (steps[i] * edPps >= 56) { step = steps[i]; break; } }
+          for (var t = 0; t <= edDuration + 0.001; t += step) {
+            var tick = document.createElement('div');
+            tick.className = 'tl-tick';
+            tick.style.left = edX(t) + 'px';
+            var lab = document.createElement('span');
+            lab.textContent = edFmtT(Math.round(t * 10) / 10);
+            tick.appendChild(lab);
+            edRuler.appendChild(tick);
+          }
+        }
+        function edLayoutTimeline() {
+          if (!edDuration || !edPps) return;
+          var w = edContentW();
+          edTlContent.style.width = w + 'px';
+          edRuler.style.width = w + 'px';
+          edStrip.style.left = edPad() + 'px';
+          edStrip.style.width = (edDuration * edPps) + 'px';
+          var segs = edSegLayer.children;
+          for (var i = 0; i < segs.length; i++) {
+            var s0 = parseFloat(segs[i].getAttribute('data-start')), s1 = parseFloat(segs[i].getAttribute('data-end'));
+            segs[i].style.left = edX(s0) + 'px';
+            segs[i].style.width = Math.max(0, (s1 - s0) * edPps) + 'px';
+          }
+          var mks = edSplitLayer.children;
+          for (var j = 0; j < mks.length; j++) {
+            mks[j].style.left = edX(parseFloat(mks[j].getAttribute('data-t'))) + 'px';
+          }
+          edRenderRuler();
+          edSyncTimeline();
+        }
+        function edSetZoom(pps, rebuildStrip) {
+          if (!edDuration) return;
+          var min = edFitPps || 2;
+          edPps = Math.max(min, Math.min(160, pps));
+          edLayoutTimeline();
+          edSyncPlayhead();
+          if (rebuildStrip) {
+            clearTimeout(edStripTimer);
+            edStripTimer = setTimeout(edBuildFilmstrip, 280);
+          }
+        }
+        $('edZoomIn').addEventListener('click', function () { edSetZoom(edPps * 1.5, true); });
+        $('edZoomOut').addEventListener('click', function () { edSetZoom(edPps / 1.5, true); });
+        document.querySelector('.tl-zoom').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+
+        /* ---- Undo / Redo (snapshot history) ---- */
+        var edUndoStack = [], edRedoStack = [];
+        function edSnapshot() {
+          edEnsureSegSettings();
+          return {
+            splits: edSplits.slice(),
+            del: edDeletedIntervals(),
+            segSettings: edSegSettings.map(function (s) { return edCopySeg(s); }),
+            sel: edSelectedSeg,
+            bright: edBright.value,
+            contrast: edContrast.value, sat: edSat.value,
+            temp: edTemp.value, sharp: edSharp.value,
+            speed: edSpeedRange.value
+          };
+        }
+        function edUpdateHistBtns() {
+          $('edUndoBtn').disabled = !edUndoStack.length || edExporting;
+          $('edRedoBtn').disabled = !edRedoStack.length || edExporting;
+          edSyncDeleteBtn();
+        }
+        function edHistPush(pre) {
+          edUndoStack.push(pre || edSnapshot());
+          if (edUndoStack.length > 60) edUndoStack.shift();
+          edRedoStack = [];
+          edUpdateHistBtns();
+        }
+        function edHistRestore(s) {
+          edSplits = s.splits.slice();
+          edSplitHistory = s.splits.slice();
+          edRemapDeleted(s.del);
+          if (s.segSettings && s.segSettings.length) {
+            edSegSettings = s.segSettings.map(function (x) { return edCopySeg(x); });
+          } else {
+            // Legacy snapshot (global values): apply to every segment.
+            var legacy = { bright: parseInt(s.bright, 10) || 0, contrast: parseInt(s.contrast, 10) || 0, sat: parseInt(s.sat, 10) || 0, temp: parseInt(s.temp, 10) || 0, sharp: parseInt(s.sharp, 10) || 0, speed: edSpeedFromSlider(s.speed || '0') };
+            edSegSettings = [];
+            for (var i = 0; i < edSegCount(); i++) edSegSettings.push(edCopySeg(legacy));
+          }
+          edEnsureSegSettings();
+          if (typeof s.sel === 'number') edSelectedSeg = s.sel;
+          if (edSelectedSeg >= edSegCount()) edSelectedSeg = edSegCount() - 1;
+          if (edSelectedSeg < 0) edSelectedSeg = 0;
+          edSyncSegPanel();
+          edRenderSplitUI();
+          edLayoutTimeline();
+          edUpdateHistBtns();
+        }
+        $('edUndoBtn').addEventListener('click', function () {
+          if (!edUndoStack.length || edExporting) return;
+          edRedoStack.push(edSnapshot());
+          edHistRestore(edUndoStack.pop());
+          edUpdateHistBtns();
+        });
+        $('edRedoBtn').addEventListener('click', function () {
+          if (!edRedoStack.length || edExporting) return;
+          edUndoStack.push(edSnapshot());
+          edHistRestore(edRedoStack.pop());
+          edUpdateHistBtns();
+        });
+        // Sliders: capture the pre-drag snapshot on pointerdown and
+        // commit it to history when the drag ends ('change').
+        [edBright, edContrast, edSat, edTemp, edSharp, edSpeedRange].forEach(function (el) {
+          el.addEventListener('pointerdown', function () { edPendingSnap = edSnapshot(); });
+          el.addEventListener('change', function () {
+            if (edPendingSnap) { var p = edPendingSnap; edPendingSnap = null; edHistPush(p); }
+          });
+        });
+
+        /* ---- preview tap play/pause + big play overlay + frame step ---- */
+        function edTogglePlay() {
+          if (!edFile) return;
+          if (edVideo.paused) { edVideo.play().catch(function () {}); }
+          else { try { edVideo.pause(); } catch (e) {} }
+        }
+        edVideo.addEventListener('click', edTogglePlay);
+        edBigPlay.addEventListener('click', edTogglePlay);
+        function edStep(d) {
+          if (!edDuration) return;
+          try { edVideo.pause(); } catch (e) {}
+          try { edVideo.currentTime = Math.max(0, Math.min(edDuration, (edVideo.currentTime || 0) + d)); } catch (e) {}
+          edSyncPlayhead();
+        }
+        $('edBack1s').addEventListener('click', function () { edStep(-1); });
+        $('edFwd1s').addEventListener('click', function () { edStep(1); });
+        $('edBackFrame').addEventListener('click', function () { edStep(-1 / 30); });
+        $('edFwdFrame').addEventListener('click', function () { edStep(1 / 30); });
+
+        function edSyncTimeline() {
+          if (!edDuration) return;
+          edSyncPlayhead();
+        }
+        function edSyncPlayhead() {
+          var t = edVideo.currentTime || 0;
+          edCurTime.textContent = edFmtT(t);
+          // Preview follows the segment under the playhead: crossing
+          // a split boundary swaps filter + playbackRate immediately.
+          if (edDuration) {
+            var pIdx = edSegIndexAt(t);
+            if (pIdx !== edPreviewSegIdx) edApplyPreview();
+          }
+          if (edDuration && edPps) {
+            // The playhead is fixed at the viewport centre; the
+            // content layer scrolls so that x(t) sits under it.
+            edTlTx = edTlInner.clientWidth / 2 - edX(t);
+            edTlContent.style.transform = 'translateX(' + edTlTx + 'px)';
+          }
+          if (edScrubbing) edScrubTimeEl.textContent = edFmtT(t);
+        }
+        edVideo.addEventListener('timeupdate', edSyncPlayhead);
+        edVideo.addEventListener('seeked', edSyncPlayhead);
+        edVideo.addEventListener('play', function () {
+          edIcoPlay.classList.add('hidden'); edIcoPause.classList.remove('hidden');
+          edBigPlay.classList.add('hidden');
+        });
+        edVideo.addEventListener('pause', function () {
+          edIcoPlay.classList.remove('hidden'); edIcoPause.classList.add('hidden');
+          if (edFile) edBigPlay.classList.remove('hidden');
+        });
+        edPlayBtn.addEventListener('click', function () {
+          if (!edFile) return;
+          if (edVideo.paused) { edVideo.play().catch(function () {}); }
+          else { try { edVideo.pause(); } catch (e) {} }
+        });
+
+        /* ---- timeline gestures: scrub (content scrolls under the
+           fixed centre playhead), split-marker drag, delete-handle
+           drag, and two-finger pinch zoom. touch-action:none on
+           the viewport keeps the page from scrolling along. ---- */
+        var edDragMode = null, edDragIdx = -1;
+        var edDragStartX = 0, edDragStartT = 0, edDragMoved = false;
+        var edPointers = {}, edPinch = null;
+        edTlInner.addEventListener('pointerdown', function (e) {
+          if (!edDuration || edExporting) return;
+          edPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+          try { edTlInner.setPointerCapture(e.pointerId); } catch (err) {}
+          var ids = Object.keys(edPointers);
+          if (ids.length === 2) {
+            var p0 = edPointers[ids[0]], p1 = edPointers[ids[1]];
+            edPinch = { d: Math.hypot(p0.x - p1.x, p0.y - p1.y), pps: edPps };
+            edDragMode = 'pinch';
+            edScrubbing = false;
+            edScrubTimeEl.classList.add('hidden');
+            e.preventDefault();
+            return;
+          }
+          var splitHit = e.target && e.target.closest ? e.target.closest('[data-split-idx]') : null;
+          edDragStartX = e.clientX;
+          edDragMoved = false;
+          if (splitHit) {
+            edDragMode = 'split';
+            edDragIdx = parseInt(splitHit.getAttribute('data-split-idx'), 10);
+            edHistPendingSplit = edSnapshot();
+            try { edVideo.pause(); } catch (err) {}
+          } else {
+            edDragMode = 'scrub';
+            edDragStartT = edVideo.currentTime || 0;
+            edScrubbing = true;
+            edScrubTimeEl.classList.remove('hidden');
+            edScrubTimeEl.textContent = edFmtT(edDragStartT);
+          }
+          e.preventDefault();
+        });
+        edTlInner.addEventListener('pointermove', function (e) {
+          if (edPointers[e.pointerId]) edPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+          if (!edDragMode) return;
+          if (Math.abs(e.clientX - edDragStartX) > 4) edDragMoved = true;
+          if (edDragMode === 'pinch') {
+            if (!edPinch) return;
+            var ids = Object.keys(edPointers);
+            if (ids.length < 2) return;
+            var p0 = edPointers[ids[0]], p1 = edPointers[ids[1]];
+            var d = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+            if (edPinch.d > 0) edSetZoom(edPinch.pps * d / edPinch.d, false);
+            return;
+          }
+          if (edDragMode === 'scrub') {
+            var t = edDragStartT + (edDragStartX - e.clientX) / (edPps || 1);
+            t = Math.max(0, Math.min(edDuration, t));
+            try { edVideo.currentTime = t; } catch (err) {}
+            edSyncPlayhead();
+            return;
+          }
+          if (edDragMode === 'split') {
+            if (edDragIdx < 0 || edDragIdx >= edSplits.length) return;
+            var nt = Math.round(edTimeFromClientX(e.clientX) * 10) / 10;
+            var lo = edDragIdx > 0 ? edSplits[edDragIdx - 1] + 0.1 : 0.1;
+            var hi = edDragIdx < edSplits.length - 1 ? edSplits[edDragIdx + 1] - 0.1 : edDuration - 0.1;
+            nt = Math.max(lo, Math.min(hi, nt));
+            edSplits[edDragIdx] = nt;
+            try { edVideo.currentTime = nt; } catch (err) {}
+            edRenderSplitUI();
+            edSyncPlayhead();
+            return;
+          }
+        });
+        function edEndPointer(e) {
+          delete edPointers[e.pointerId];
+          if (edDragMode === 'pinch') {
+            if (!Object.keys(edPointers).length) {
+              edDragMode = null;
+              edPinch = null;
+              clearTimeout(edStripTimer);
+              edStripTimer = setTimeout(edBuildFilmstrip, 200);
+            }
+            return;
+          }
+          if (edDragMode === 'split' && edHistPendingSplit) {
+            var sp = edHistPendingSplit;
+            edHistPendingSplit = null;
+            edHistPush(sp);
+            edRenderSplitUI();
+            edSyncSegPanel();
+          }
+          if (edDragMode === 'scrub' && !edDragMoved) {
+            // Plain tap: select the segment under the playhead.
+            var idx = edSegIndexAt(edVideo.currentTime || 0);
+            if (idx !== edSelectedSeg) { edSelectedSeg = idx; edRenderSplitUI(); edSyncSegPanel(); }
+          } else if (edDragMode === 'scrub') {
+            edApplyPreview();
+          }
+          edDragMode = null;
+          edScrubbing = false;
+          edScrubTimeEl.classList.add('hidden');
+        }
+        ['pointerup', 'pointercancel'].forEach(function (ev) {
+          edTlInner.addEventListener(ev, edEndPointer);
+        });
+
+        /* ---- filmstrip thumbnails (own hidden <video>, so the
+           preview element is never seeked or paused by this) ---- */
+        var edStripToken = 0;
+        function edClearStrip() {
+          edStripToken++;
+          while (edStrip.firstChild) edStrip.removeChild(edStrip.firstChild);
+        }
+        function edBuildFilmstrip() {
+          edClearStrip();
+          var token = edStripToken;
+          if (!edURL || !edDuration || !isFinite(edDuration)) return;
+          var stripW = edDuration * (edPps || 10);
+          var count = Math.max(8, Math.min(64, Math.round(stripW / 64) || 8));
+          var hv = document.createElement('video');
+          hv.muted = true;
+          hv.playsInline = true;
+          hv.preload = 'auto';
+          hv.src = edURL;
+          var W = 96, H = 68, idx = 0, dead = false;
+          function cleanup() {
+            if (dead) return; dead = true;
+            try { hv.removeAttribute('src'); hv.load(); } catch (e) {}
+          }
+          function step() {
+            if (token !== edStripToken) { cleanup(); return; }
+            if (idx >= count) { cleanup(); return; }
+            var t = (idx + 0.5) / count * edDuration;
+            try { hv.currentTime = Math.min(t, Math.max(0, edDuration - 0.05)); }
+            catch (e) { cleanup(); }
+          }
+          hv.addEventListener('loadeddata', step);
+          hv.addEventListener('seeked', function () {
+            if (token !== edStripToken) { cleanup(); return; }
+            var c = document.createElement('canvas');
+            c.width = W; c.height = H;
+            c.style.width = (stripW / count) + 'px';
+            var ctx = c.getContext('2d');
+            var vw = hv.videoWidth || 16, vh = hv.videoHeight || 9;
+            var sc = Math.max(W / vw, H / vh);
+            try { ctx.drawImage(hv, (W - vw * sc) / 2, (H - vh * sc) / 2, vw * sc, vh * sc); } catch (e) {}
+            edStrip.appendChild(c);
+            idx++;
+            step();
+          });
+          hv.addEventListener('error', cleanup);
+        }
+
+        /* ---- tool bar ----
+           分割 splits immediately at the playhead (no panel).
+           削除 toggles delete/restore of the selected segment
+           (wired where edSyncDeleteBtn is defined). 調整 / 速度
+           open their panels (one at a time, tap again to close). */
+        function edSelectTool(name) {
+          if (edSelectedSeg < 0 && edDuration) { edSelectedSeg = edSegIndexAt(edVideo.currentTime || 0); edRenderSplitUI(); }
+          edSyncSegPanel();
+          edTool = (edTool === name) ? 'none' : name;
+          edPanelAdjust.classList.toggle('hidden', edTool !== 'adjust');
+          edPanelSpeed.classList.toggle('hidden', edTool !== 'speed');
+          [[edToolAdjust, 'adjust'], [edToolSpeed, 'speed']].forEach(function (pair) {
+            var on = pair[1] === edTool;
+            pair[0].classList.toggle('active', on);
+            pair[0].setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          edSyncTimeline();
+        }
+        edToolSplit.addEventListener('click', function () { edDoSplit(); });
+        edToolAdjust.addEventListener('click', function () { edSelectTool('adjust'); });
+        edToolSpeed.addEventListener('click', function () { edSelectTool('speed'); });
+        edLoopBtn.addEventListener('click', function () {
+          edLoop = !edLoop;
+          edLoopBtn.setAttribute('aria-pressed', edLoop ? 'true' : 'false');
+        });
+
+        /* ---- preview playback: skip removed ranges + loop ----
+           Removed ranges = deleted segments ∪ cut-delete range,
+           i.e. everything NOT in edKeptSegments(). Playback jumps
+           over them; with loop on, the end wraps to the first
+           kept range. */
+        function edSkipTarget(t) {
+          var kept = edKeptSegments();
+          if (!kept.length) return null;
+          for (var i = 0; i < kept.length; i++) {
+            if (t < kept[i][0] - 0.001) return kept[i][0];
+            if (t >= kept[i][0] - 0.001 && t < kept[i][1] - 0.05) return null; // inside a kept range
+          }
+          return undefined; // past the last kept range
+        }
+        edVideo.addEventListener('play', function () {
+          if (!edDuration) return;
+          var target = edSkipTarget(edVideo.currentTime || 0);
+          if (typeof target === 'number') { try { edVideo.currentTime = target; } catch (err) {} }
+        });
+        edVideo.addEventListener('timeupdate', function () {
+          if (!edDuration || edVideo.paused) return;
+          var t = edVideo.currentTime || 0;
+          var target = edSkipTarget(t);
+          if (typeof target === 'number') {
+            try { edVideo.currentTime = target; } catch (err) {}
+            return;
+          }
+          if (target === undefined && edLoop) {
+            var kept = edKeptSegments();
+            if (kept.length) {
+              try { edVideo.currentTime = kept[0][0]; edVideo.play().catch(function () {}); } catch (err) {}
+            }
+          }
+        });
+        edVideo.addEventListener('error', function () {
+          if (edVideo.getAttribute('src')) edPreviewError.classList.remove('hidden');
+        });
+        edVideo.addEventListener('loadedmetadata', function () {
+          edPreviewError.classList.add('hidden');
+          var d = edVideo.duration;
+          if (!isFinite(d) || d <= 0) return; // duration comes from the export probe instead
+          edDuration = d;
+          edSplits = [];
+          edSplitHistory = [];
+          edDeletedSegs = {};
+          edSegSettings = [edDefSeg()];
+          edPreviewSegIdx = -1;
+          edSelectedSeg = 0;
+          edUndoStack = [];
+          edRedoStack = [];
+          edUpdateHistBtns();
+          edFitPps = edTlInner.clientWidth > 0 ? edTlInner.clientWidth / d : 10;
+          edPps = edFitPps;
+          edRenderSplitUI();
+          edSyncSegPanel();
+          edTotTime.textContent = edFmtT(d);
+          edSyncTimeline();
+          edLayoutTimeline();
+          edSyncPlayhead();
+          edBuildFilmstrip();
+        });
+
+        /* ---- file selection (no accept filter — see converter) ---- */
+        function edCleanupResult() {
+          if (edResultURL) { URL.revokeObjectURL(edResultURL); edResultURL = null; }
+          edResultBlob = null;
+          edOutVideo.removeAttribute('src');
+          try { edOutVideo.load(); } catch (e) {}
+        }
+        function edSelectFile(file) {
+          if (!file || busy) return;
+          hideEdError();
+          var ext = extOf(file.name);
+          if (ED_OK_EXT.indexOf(ext) === -1) {
+            var typeMap = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/mp2t': 'ts', 'video/mpeg': 'mpg', 'video/x-matroska': 'mkv', 'video/x-msvideo': 'avi' };
+            var inferred = typeMap[(file.type || '').toLowerCase()];
+            if (inferred) ext = inferred;
+          }
+          if (ED_OK_EXT.indexOf(ext) === -1) {
+            showEdError('対応していない形式です: ' + file.name + '\n対応形式: .mp4 / .mov / .m4v / .ts / .mpg / .mpeg / .webm など');
+            return;
+          }
+          edCleanupResult();
+          if (edURL) { URL.revokeObjectURL(edURL); edURL = null; }
+          edFile = file;
+          edExt = ext;
+          edDuration = 0;
+          edSplits = [];
+          edSplitHistory = [];
+          edDeletedSegs = {};
+          edSegSettings = [edDefSeg()];
+          edPreviewSegIdx = -1;
+          edSelectedSeg = -1;
+          edRenderSplitUI();
+          edOutName = file.name.replace(/\.[^.]+$/, '') + '_edit.mp4';
+          edURL = URL.createObjectURL(file);
+          edVideo.src = edURL;
+          edPreviewError.classList.add('hidden');
+          edClearStrip();
+          edCurTime.textContent = '0:00.0';
+          edTotTime.textContent = '0:00.0';
+          edBright.value = '0';
+          edContrast.value = '0'; edSat.value = '0'; edTemp.value = '0'; edSharp.value = '0';
+          edSpeedRange.value = '0';
+          edApplyBrightness();
+          edApplySpeed();
+          edUndoStack = [];
+          edRedoStack = [];
+          edUpdateHistBtns();
+          edPps = 0;
+          edFitPps = 0;
+          edResultPanel.classList.add('hidden');
+          edProgressPanel.classList.add('hidden');
+          edDrop.classList.add('hidden');
+          edPanel.classList.remove('hidden');
+          ensureEngineLoadingInBackground();
+          edPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        edDrop.addEventListener('click', function (e) {
+          if (e.target === edDrop || e.target.classList.contains('big') || e.target.classList.contains('small')) edFileInput.click();
+        });
+        edFileInput.addEventListener('change', function () {
+          if (edFileInput.files && edFileInput.files[0]) edSelectFile(edFileInput.files[0]);
+          edFileInput.value = '';
+        });
+        ['dragenter', 'dragover'].forEach(function (ev) {
+          edDrop.addEventListener(ev, function (e) { e.preventDefault(); edDrop.classList.add('dragging'); });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+          edDrop.addEventListener(ev, function (e) { e.preventDefault(); edDrop.classList.remove('dragging'); });
+        });
+        edDrop.addEventListener('drop', function (e) {
+          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) edSelectFile(f);
+        });
+
+        /* ---- large-file staging: WORKERFS mount of the editor file ---- */
+        function edMountInput() {
+          var fsType = (window.FFmpegWASM && window.FFmpegWASM.FFFSType && window.FFmpegWASM.FFFSType.WORKERFS) || 'WORKERFS';
+          return ffmpeg.createDir('/edmnt').catch(function () {}).then(function () {
+            return ffmpeg.mount(fsType, { files: [edFile] }, '/edmnt');
+          }).then(function (res) {
+            if (res === false) throw new Error('WORKERFS mount refused');
+            return '/edmnt/' + edFile.name;
+          });
+        }
+        function edUnmountInput() {
+          if (!ffmpeg) return Promise.resolve();
+          return ffmpeg.unmount('/edmnt').catch(function () {}).then(function () {
+            return ffmpeg.deleteDir('/edmnt').catch(function () {});
+          });
+        }
+
+        // Editor progress on the SHARED engine instance (registered
+        // once per instance; the converter's own handler only ever
+        // touches its hidden panel while the editor runs).
+        function edEnsureProgressHook() {
+          if (ffmpeg && edProgressFor !== ffmpeg && typeof ffmpeg.on === 'function') {
+            edProgressFor = ffmpeg;
+            ffmpeg.on('progress', function (e) {
+              if (!edExporting || edCancelled) return;
+              var p = e.progress;
+              if (!isFinite(p)) return;
+              p = Math.max(0, Math.min(1, p));
+              edBarFill.style.width = (p * 100).toFixed(1) + '%';
+              edStatusText.textContent = '書き出し中… ' + Math.round(p * 100) + '%';
+              if (e.time && edOutDuration) {
+                edStatusSub.textContent = fmtDuration(e.time / 1000000) + ' / ' + fmtDuration(edOutDuration) + ' 処理済み';
+              }
+            });
+          }
+        }
+
+        /* ============================================================
+           Export settings sheet. The 書き出し button opens the
+           sheet; export starts only from 書き出し開始. Settings
+           live in edSettings for the whole session (kept between
+           sheet opens). Filter order in the encode path is
+           per-segment: trim/atrim -> that segment's eq /
+           colortemperature / unsharp -> scale -> setpts
+           (its speed) / atempo (its speed), then concat, then
+           the export-wide fps once (behind settb=AVTB). Audio is
+           re-encoded at the chosen bitrate or dropped (-an via
+           omitting the audio map). The stream-copy fast path is
+           used ONLY when nothing at all would change: no
+           deletions, EVERY segment at adjust defaults and speed
+           1, and every export setting at its default (resolution
+           / fps / audio original, quality at the default CRF,
+           which a copy ignores anyway).
+           ============================================================ */
+        var edSettings = { res: 'orig', fps: 0, crf: 18, audio: 'orig' };
+        var edSheetBackdrop = $('edSheetBackdrop'), edSheetNote = $('edSheetNote');
+        function edSettingsIsDefault() {
+          return edSettings.res === 'orig' && edSettings.fps === 0 && edSettings.audio === 'orig' && edSettings.crf === 18;
+        }
+        // Kept entries per ORIGINAL segment (never merged, so
+        // per-segment settings keep their boundaries for export).
+        function edKeptEntries() {
+          var b = edSegBounds();
+          edEnsureSegSettings();
+          var out = [];
+          for (var i = 0; i < b.length - 1; i++) {
+            if (edDeletedSegs[i]) continue;
+            if (b[i + 1] - b[i] < 0.05) continue;
+            out.push({ idx: i, start: b[i], end: b[i + 1], setting: edSegSetting(i) });
+          }
+          return out;
+        }
+        function edEqStrFor(s) {
+          var bm = edBrightnessMap(s.bright);
+          var parts = [];
+          if (s.bright !== 0) { parts.push('gamma=' + bm.gamma.toFixed(3)); parts.push('brightness=' + bm.eqBrightness.toFixed(3)); }
+          if (s.contrast !== 0) parts.push('contrast=' + (1 + s.contrast / 100).toFixed(3));
+          if (s.sat !== 0) parts.push('saturation=' + (1 + s.sat / 100).toFixed(3));
+          return parts.length ? 'eq=' + parts.join(':') : null;
+        }
+        function edTempStrFor(s) { return s.temp !== 0 ? 'colortemperature=temperature=' + Math.round(6500 - s.temp * 27) + ':mix=1:pl=1' : null; }
+        function edSharpStrFor(s) { return s.sharp > 0 ? 'unsharp=5:5:' + (s.sharp / 100 * 1.5).toFixed(3) + ':5:5:0' : null; }
+        function edCanCopyFast() {
+          if (!edFile || !edDuration || !edSettingsIsDefault()) return false;
+          if (!edAllSegsDefault()) return false;
+          var segs = edKeptSegments();
+          return segs.length === 1 && segs[0][0] <= 0.001 && segs[0][1] >= edDuration - 0.001;
+        }
+        function edSyncSheetChips() {
+          [['edResChips', 'res', String(edSettings.res)], ['edFpsChips', 'fps', String(edSettings.fps)], ['edCrfChips', 'crf', String(edSettings.crf)], ['edAudioChips', 'audio', String(edSettings.audio)]].forEach(function (cfg) {
+            var box = $(cfg[0]);
+            if (!box) return;
+            var btns = box.querySelectorAll('[data-' + cfg[1] + ']');
+            for (var i = 0; i < btns.length; i++) {
+              btns[i].classList.toggle('active', btns[i].getAttribute('data-' + cfg[1]) === cfg[2]);
+            }
+          });
+          var fast = edCanCopyFast();
+          edSheetNote.textContent = fast ? 'コピーで高速書き出し（無劣化）' : '再エンコードします';
+          edSheetNote.classList.toggle('fast', fast);
+        }
+        function edBindChips(containerId, attr, key, isNum) {
+          $(containerId).addEventListener('click', function (e) {
+            var b = e.target && e.target.closest ? e.target.closest('[data-' + attr + ']') : null;
+            if (!b) return;
+            var v = b.getAttribute('data-' + attr);
+            edSettings[key] = isNum ? parseInt(v, 10) : v;
+            edSyncSheetChips();
+          });
+        }
+        edBindChips('edResChips', 'res', 'res', false);
+        edBindChips('edFpsChips', 'fps', 'fps', true);
+        edBindChips('edCrfChips', 'crf', 'crf', true);
+        edBindChips('edAudioChips', 'audio', 'audio', false);
+        function edOpenSheet() {
+          if (!edFile || busy) return;
+          hideEdError();
+          edSyncSheetChips();
+          edSheetBackdrop.classList.remove('hidden');
+        }
+        function edCloseSheet() { edSheetBackdrop.classList.add('hidden'); }
+        $('edSheetClose').addEventListener('click', edCloseSheet);
+        edSheetBackdrop.addEventListener('click', function (e) { if (e.target === edSheetBackdrop) edCloseSheet(); });
+        $('edSheetStart').addEventListener('click', function () { edCloseSheet(); edExport(); });
+
+        function edEncVideoArgs() {
+          return ['-c:v', 'libx264', '-preset', 'superfast', '-crf', String(edSettings.crf), '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-tag:v', 'avc1'];
+        }
+        // Scale filter for the chosen resolution, or null. Never
+        // upscales: a target at/above the source's short side is
+        // dropped. Portrait video is scaled on its short side
+        // (width), landscape on its height — aspect always kept,
+        // dimensions kept even.
+        function edScaleFilter(info) {
+          if (edSettings.res === 'orig') return null;
+          var H = parseInt(edSettings.res, 10);
+          var res = info && info.video ? info.video.res : '';
+          var m = /(\d+)×(\d+)/.exec(res || '');
+          if (m) {
+            var w = +m[1], h = +m[2];
+            if (Math.min(w, h) <= H) return null;
+            var ow, oh;
+            if (w >= h) { oh = H; ow = Math.round(w * H / h / 2) * 2; }
+            else { ow = H; oh = Math.round(h * H / w / 2) * 2; }
+            return 'scale=' + ow + ':' + oh;
+          }
+          return "scale=w='if(gte(iw,ih),-2,min(iw," + H + "))':h='if(gte(iw,ih),min(ih," + H + "),-2)'";
+        }
+        // Explicit audio bitrate args, or null for 元のまま
+        // (the caller then keeps its copy / AAC-320k behaviour).
+        function edAudioEncArgs(hasAudio) {
+          if (!hasAudio || edSettings.audio === 'mute' || edSettings.audio === 'orig') return null;
+          return ['-c:a', 'aac', '-b:a', edSettings.audio + 'k'];
+        }
+
+        var ED_ENC_VIDEO = ['-c:v', 'libx264', '-preset', 'superfast', '-crf', '10', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-tag:v', 'avc1'];
+
+        async function edExport() {
+          if (!edFile || busy) return;
+          hideEdError();
+          busy = true; edExporting = true; edCancelled = false;
+          var myRun = ++edRunId;
+          edExportBtn.disabled = true;
+          edUpdateHistBtns();
+          edResultPanel.classList.add('hidden');
+          edProgressPanel.classList.remove('hidden');
+          edProgressTitle.textContent = '書き出し中…';
+          edBarFill.style.width = '0%';
+          edStatusText.textContent = '準備中…';
+          edStatusSub.textContent = '';
+          edProgressPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          var inPath = null, stagedName = null, mounted = false, outName = 'ed_output.mp4';
+          try {
+            await loadFFmpeg(function (t, r) {
+              if (myRun !== edRunId) return;
+              edStatusText.textContent = t + (r != null && r < 1 ? ' ' + Math.round(r * 100) + '%' : '');
+              if (r != null) edBarFill.style.width = (r * 100).toFixed(1) + '%';
+            });
+            edCheckCancel();
+            edEnsureProgressHook();
+            edStatusText.textContent = 'ファイルを読み込んでいます…';
+            if (edFile.size > LARGE_THRESHOLD) {
+              inPath = await edMountInput();
+              mounted = true;
+            } else {
+              stagedName = 'ed_input.' + edExt;
+              var data = await smallFileToUint8Array(edFile);
+              await ffmpeg.writeFile(stagedName, data);
+              data = null;
+              inPath = stagedName;
+            }
+            edCheckCancel();
+            edStatusText.textContent = '解析しています…';
+            var info = await probeAccessiblePath(inPath);
+            if (!info || !info.video) throw new Error('映像ストリームが見つかりませんでした。対応していないファイルの可能性があります。');
+            var hasAudio = !!info.audio;
+            var D = edDuration > 0 ? edDuration : (info.duration || 0);
+            if (!D || !isFinite(D)) throw new Error('動画の長さを取得できませんでした');
+            if (edDuration <= 0) {
+              // Metadata-less source: the preview never reported a
+              // duration, so split state cannot exist — adopt the
+              // probed duration as the whole-video basis.
+              edDuration = D;
+            }
+            // Kept segments: the WHOLE video minus (deleted split
+            // segments ∪ cut-delete range) — the same computation
+            // the preview skip uses (edKeptSegments), so preview
+            // and export can never disagree. No trim anymore.
+            var segs = edKeptSegments();
+            if (!segs.length) throw new Error('残る範囲がありません。削除区間を調整してください。');
+            var entries = edKeptEntries();
+            if (!entries.length) throw new Error('残る範囲がありません。削除区間を調整してください。');
+            edOutDuration = entries.reduce(function (a, e) { return a + (e.end - e.start) / e.setting.speed; }, 0);
+            var anySegModified = entries.some(function (e) { return edSegIsModified(e.setting); });
+            var isFullRange = segs.length === 1 && segs[0][0] <= 0.001 && segs[0][1] >= D - 0.001;
+            var useFilter = anySegModified || !isFullRange || !edSettingsIsDefault();
+            var srcIsTs = TS_EXT.indexOf(edExt) !== -1;
+            var code = -1, done = false;
+
+            if (!useFilter) {
+              /* Fast path: no deletions and no brightness — the
+                 whole video is kept, so this is a plain remux:
+                 stream copy first (lossless, fastest). Falls back
+                 to a re-encode of the whole video when the copy
+                 does not verify. */
+              var copyArgs = ['-y', '-i', inPath, '-c', 'copy'];
+              if (srcIsTs) {
+                copyArgs.push('-avoid_negative_ts', 'make_zero');
+                if (hasAudio && info.audio.codec === 'aac') copyArgs.push('-bsf:a', 'aac_adtstoasc');
+              }
+              copyArgs.push('-movflags', '+faststart', outName);
+              code = await ffmpeg.exec(copyArgs);
+              edCheckCancel();
+              if (code === 0) {
+                var vinfo = null;
+                try { vinfo = await probeAccessiblePath(outName); } catch (e) { vinfo = null; }
+                if (vinfo && vinfo.video) done = true;
+              }
+              if (!done) {
+                await deleteFileSafe(outName);
+                edStatusText.textContent = '変換しています…';
+                var encArgs = ['-y', '-i', inPath, '-threads', '1'].concat(edEncVideoArgs());
+                var vfParts = [];
+                var scF = edScaleFilter(info);
+                if (scF) vfParts.push(scF);
+                if (edSettings.fps) vfParts.push('fps=' + edSettings.fps);
+                if (vfParts.length) encArgs.push('-vf', vfParts.join(','));
+                var aEnc = edAudioEncArgs(hasAudio);
+                if (!hasAudio) {
+                  /* no audio in source */
+                } else if (edSettings.audio === 'mute') {
+                  encArgs.push('-an');
+                } else if (aEnc) {
+                  encArgs = encArgs.concat(aEnc);
+                } else if (AUDIO_COPY_PLAYABLE.indexOf(info.audio.codec) !== -1) {
+                  encArgs.push('-c:a', 'copy');
+                  if (srcIsTs && info.audio.codec === 'aac') encArgs.push('-bsf:a', 'aac_adtstoasc');
+                } else {
+                  encArgs.push('-c:a', 'aac', '-b:a', '320k');
+                }
+                encArgs.push('-movflags', '+faststart', outName);
+                code = await ffmpeg.exec(encArgs);
+                edCheckCancel();
+                if (code !== 0) throw new Error('FFmpeg がエラーで終了しました(コード ' + code + ')。メモリ不足の可能性があります。');
+              }
+            } else {
+              /* Filter path (per-segment): for each kept ORIGINAL
+                 segment: trim -> its eq / colortemperature /
+                 unsharp -> scale (export-wide) -> setpts by ITS
+                 speed; audio: atrim -> its atempo chain. Then
+                 concat all segments, and apply the export-wide
+                 frame rate ONCE to the concatenated video
+                 (settb=AVTB first, so fps sees a uniform timebase
+                 regardless of the source / per-segment setpts).
+                 No global eq/setpts/atempo. Audio mute drops the
+                 audio side entirely.
+                 Statements are joined with ';' and must NEVER
+                 end with one: the bundled FFmpeg core (5.1)
+                 parses a trailing ';' as an empty filter chain
+                 ("No such filter: ''") and aborts the whole
+                 graph with exit code 1 — that was the fps-export
+                 failure (any filter-path export hit it; the
+                 all-default copy path never builds a graph). */
+              hasAudio = hasAudio && edSettings.audio !== 'mute';
+              var scF2 = edScaleFilter(info);
+              var fcParts = [];
+              entries.forEach(function (e, i) {
+                var vChain = [];
+                var eqS = edEqStrFor(e.setting); if (eqS) vChain.push(eqS);
+                var tpS = edTempStrFor(e.setting); if (tpS) vChain.push(tpS);
+                var shS = edSharpStrFor(e.setting); if (shS) vChain.push(shS);
+                if (scF2) vChain.push(scF2);
+                if (e.setting.speed !== 1) vChain.push('setpts=PTS/' + e.setting.speed.toFixed(5));
+                fcParts.push('[0:v]trim=start=' + f3(e.start) + ':end=' + f3(e.end) + ',setpts=PTS-STARTPTS' + (vChain.length ? ',' + vChain.join(',') : '') + '[v' + i + ']');
+                if (hasAudio) {
+                  var atempos = edAtempoChain(e.setting.speed);
+                  fcParts.push('[0:a]atrim=start=' + f3(e.start) + ':end=' + f3(e.end) + ',asetpts=PTS-STARTPTS' + (atempos.length ? ',' + atempos.join(',') : '') + '[a' + i + ']');
+                }
+              });
+              var vin = '', ain = '';
+              entries.forEach(function (e, i) { vin += '[v' + i + ']'; if (hasAudio) ain += '[a' + i + ']'; });
+              var vPost = edSettings.fps ? 'settb=AVTB,fps=' + edSettings.fps : 'null';
+              if (entries.length > 1) {
+                fcParts.push(vin + 'concat=n=' + entries.length + ':v=1:a=0[vcat]');
+                fcParts.push('[vcat]' + vPost + '[vout]');
+                if (hasAudio) fcParts.push(ain + 'concat=n=' + entries.length + ':v=0:a=1[aout]');
+              } else {
+                fcParts.push('[v0]' + vPost + '[vout]');
+                if (hasAudio) fcParts.push('[a0]anull[aout]');
+              }
+              var fc = fcParts.join(';');
+              var aLabel = '[aout]';
+              var fcArgs = ['-y', '-i', inPath, '-filter_complex', fc, '-map', '[vout]'];
+              if (hasAudio) fcArgs.push('-map', aLabel);
+              fcArgs = fcArgs.concat(edEncVideoArgs());
+              if (hasAudio) {
+                var aEnc2 = edAudioEncArgs(hasAudio);
+                if (aEnc2) fcArgs = fcArgs.concat(aEnc2);
+                else fcArgs.push('-c:a', 'aac', '-b:a', '320k');
+              }
+              fcArgs.push('-threads', '1', '-movflags', '+faststart', outName);
+              edStatusText.textContent = '変換しています…';
+              code = await ffmpeg.exec(fcArgs);
+              edCheckCancel();
+              if (code !== 0) throw new Error('FFmpeg がエラーで終了しました(コード ' + code + ')。メモリ不足の可能性があります。');
+            }
+
+            edStatusText.textContent = '出力ファイルを検証しています…';
+            var vinfo2 = await probeAccessiblePath(outName);
+            if (!vinfo2 || !vinfo2.video) throw new Error('検証に失敗したため「成功」にはしませんでした: 出力ファイルに映像ストリームが見つかりませんでした。');
+            var raw = await ffmpeg.readFile(outName);
+            var srcBytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+            var plainCopy = new Uint8Array(srcBytes.length);
+            plainCopy.set(srcBytes);
+            var newBlob = new Blob([plainCopy], { type: 'video/mp4' });
+            if (newBlob.size === 0) throw new Error('出力ファイルが空でした。検証に失敗したため「成功」にはしませんでした。');
+            await deleteFileSafe(outName);
+            if (mounted) { await edUnmountInput(); mounted = false; }
+            if (stagedName) { await deleteFileSafe(stagedName); stagedName = null; }
+            edCleanupResult();
+            edResultBlob = newBlob;
+            edResultURL = URL.createObjectURL(edResultBlob);
+            if (edResultBlob.size <= PREVIEW_AUTOLOAD_LIMIT) edOutVideo.src = edResultURL;
+            edDownloadBtn.href = edResultURL;
+            edDownloadBtn.setAttribute('download', edOutName);
+            $('edOutName').textContent = edOutName;
+            $('edOutSize').textContent = fmtSize(edResultBlob.size);
+            edShareBtn.classList.toggle('hidden', edResultBlob.size > SHARE_LIMIT);
+            edDownloadBtn.classList.toggle('btn-primary', edResultBlob.size > SHARE_LIMIT);
+            edBarFill.style.width = '100%';
+            edProgressPanel.classList.add('hidden');
+            edResultPanel.classList.remove('hidden');
+            edResultPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          } catch (err) {
+            if (mounted) { try { await edUnmountInput(); } catch (e) {} }
+            if (stagedName) { try { await deleteFileSafe(stagedName); } catch (e) {} }
+            try { await deleteFileSafe(outName); } catch (e) {}
+            if (!edCancelled && myRun === edRunId && !(err && err.message === '__cancelled__')) {
+              edProgressPanel.classList.add('hidden');
+              showEdError('書き出しに失敗しました。\n' + (err && err.message ? err.message : err));
+            }
+          }
+          if (myRun === edRunId) {
+            busy = false; edExporting = false;
+            edExportBtn.disabled = false;
+            edUpdateHistBtns();
+          }
+        }
+        edExportBtn.addEventListener('click', edOpenSheet);
+
+        edCancelBtn.addEventListener('click', function () {
+          if (!edExporting) return;
+          edCancelled = true;
+          edRunId++;
+          loadSeq++;
+          engineLoadPromise = null;
+          engineProgressListeners = [];
+          try { if (ffmpeg) ffmpeg.terminate(); } catch (e) {}
+          ffmpeg = null;
+          loaded = false;
+          busy = false; edExporting = false;
+          edExportBtn.disabled = false;
+          edProgressPanel.classList.add('hidden');
+          showEdError('キャンセルしました');
+        });
+
+        edShareBtn.addEventListener('click', function () {
+          shareBlobFile(edResultBlob, edOutName, edDownloadBtn);
+        });
+
+        /* ---- full reset back to the drop screen (top-right
+           リセット button, behind an in-page confirmation, and
+           the result panel's 別の動画を編集 button) ---- */
+        function edResetToDrop() {
+          try { edVideo.pause(); } catch (e) {}
+          edCleanupResult();
+          if (edURL) { URL.revokeObjectURL(edURL); edURL = null; }
+          edFile = null;
+          edDuration = 0;
+          edSplits = [];
+          edSplitHistory = [];
+          edDeletedSegs = {};
+          edSegSettings = [edDefSeg()];
+          edPreviewSegIdx = -1;
+          edSelectedSeg = -1;
+          edUndoStack = [];
+          edRedoStack = [];
+          edUpdateHistBtns();
+          edRenderSplitUI();
+          edVideo.removeAttribute('src');
+          try { edVideo.load(); } catch (e) {}
+          edVideo.style.filter = '';
+          edClearStrip();
+          edBright.value = '0';
+          edContrast.value = '0'; edSat.value = '0'; edTemp.value = '0'; edSharp.value = '0';
+          edSpeedRange.value = '0';
+          edApplyBrightness();
+          edApplySpeed();
+          edResultPanel.classList.add('hidden');
+          edProgressPanel.classList.add('hidden');
+          edPanel.classList.add('hidden');
+          edDrop.classList.remove('hidden');
+          hideEdError();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        edAgainBtn.addEventListener('click', edResetToDrop);
+        var edConfirmBackdrop = $('edConfirmBackdrop');
+        $('edFileResetBtn').addEventListener('click', function () {
+          if (!edFile || edExporting) return;
+          edConfirmBackdrop.classList.remove('hidden');
+        });
+        $('edConfirmCancel').addEventListener('click', function () { edConfirmBackdrop.classList.add('hidden'); });
+        edConfirmBackdrop.addEventListener('click', function (e) { if (e.target === edConfirmBackdrop) edConfirmBackdrop.classList.add('hidden'); });
+        $('edConfirmOk').addEventListener('click', function () {
+          edConfirmBackdrop.classList.add('hidden');
+          edResetToDrop();
+        });
       })();
     </script>
   </body>
