@@ -270,15 +270,22 @@
       }
       .tab-btn.active { background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(255,81,71,.25); }
       .app-version {
-        flex: 0 0 auto;
-        align-self: center;
+        position: fixed;
+        left: 10px;
+        bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+        z-index: 60;
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 10.5px;
         letter-spacing: .04em;
         color: var(--muted);
-        padding: 0 10px 0 2px;
+        background: rgba(10,10,13,.55);
+        border: 1px solid rgba(255,255,255,.07);
+        border-radius: 999px;
+        padding: 2px 8px;
         white-space: nowrap;
         user-select: none;
+        pointer-events: none;
+        opacity: .85;
       }
 
       /* ---------- editor (CapCut-style) ---------- */
@@ -523,6 +530,25 @@
         font-size: 15px; font-weight: 600;
         padding: 10px 14px; font-family: inherit;
       }
+      /* ---------- cut tool (iPhone Photos-style "切り取り") ---------- */
+      .im-cut-canvas { display: block; width: 100%; height: auto; }
+      .im-cut-sel {
+        position: absolute;
+        border: 2px solid #fff;
+        box-shadow: 0 0 0 9999px rgba(0,0,0,.58), inset 0 0 0 1px rgba(0,0,0,.25);
+        cursor: move;
+        z-index: 3;
+      }
+      .im-cut-sel::before, .im-cut-sel::after {
+        content: ""; position: absolute; pointer-events: none;
+        background: rgba(255,255,255,.28);
+      }
+      .im-cut-sel::before { left: 33.333%; top: 0; bottom: 0; width: 1px; box-shadow: 33.333% 0 0 rgba(255,255,255,0); border-left: 1px solid rgba(255,255,255,.18); }
+      .im-cut-grid-v { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.22); pointer-events: none; }
+      .im-cut-grid-h { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255,255,255,.22); pointer-events: none; }
+      .im-cut-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .im-cut-actions > * { flex: 1 1 120px; }
+      .im-cut-flip[aria-pressed="true"] { background: var(--grad); border: none; color: #fff; }
 
       @media (max-width: 480px) {
         h1 { font-size: 26px; }
@@ -541,7 +567,6 @@
         <button type="button" class="tab-btn active" id="tabConvert" role="tab" aria-selected="true">動画変換</button>
         <button type="button" class="tab-btn" id="tabEdit" role="tab" aria-selected="false">動画編集</button>
         <button type="button" class="tab-btn" id="tabImage" role="tab" aria-selected="false">画像編集</button>
-        <span class="app-version" id="appVersion" title="バージョン"></span>
       </nav>
 
       <div id="viewConvert">
@@ -951,6 +976,21 @@
 
           <div class="im-stage" id="imStage">
             <canvas id="imCanvas" width="300" height="150"></canvas>
+            <canvas id="imCutCanvas" class="im-cut-canvas hidden" width="300" height="150"></canvas>
+            <div class="im-cut-sel hidden" id="imCutBox">
+              <div class="im-cut-grid-v" style="left:33.333%"></div>
+              <div class="im-cut-grid-v" style="left:66.666%"></div>
+              <div class="im-cut-grid-h" style="top:33.333%"></div>
+              <div class="im-cut-grid-h" style="top:66.666%"></div>
+              <div class="im-handle" data-dir="nw"></div>
+              <div class="im-handle" data-dir="n"></div>
+              <div class="im-handle" data-dir="ne"></div>
+              <div class="im-handle" data-dir="e"></div>
+              <div class="im-handle" data-dir="se"></div>
+              <div class="im-handle" data-dir="s"></div>
+              <div class="im-handle" data-dir="sw"></div>
+              <div class="im-handle" data-dir="w"></div>
+            </div>
             <div class="im-sel hidden" id="imSelBox">
               <div class="im-handle" data-dir="nw"></div>
               <div class="im-handle" data-dir="n"></div>
@@ -970,6 +1010,10 @@
             <button type="button" class="tool-btn" id="imToolCrop" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5V6a2 2 0 0 0 2 2h9.5"/><path d="M2.5 6H6a2 2 0 0 1 2 2v9.5"/><path d="M18 21.5V18a2 2 0 0 0-2-2H6.5"/><path d="M21.5 18H18a2 2 0 0 1-2-2V6.5"/></svg>
               トリミング
+            </button>
+            <button type="button" class="tool-btn" id="imToolCut" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v3A1.5 1.5 0 0 0 6.5 8H20"/><path d="M3.5 6.5h3A1.5 1.5 0 0 1 8 8v12"/><path d="M19 20.5v-3A1.5 1.5 0 0 0 17.5 16H4"/><path d="M20.5 17.5h-3A1.5 1.5 0 0 1 16 16V4"/><path d="M14.5 3.2a5 5 0 0 1 3.3 3.3" stroke-dasharray="2 2"/></svg>
+              切り取り
             </button>
             <button type="button" class="tool-btn" id="imToolText" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5V4h14v1.5"/><path d="M12 4v16"/><path d="M9 20h6"/></svg>
@@ -992,6 +1036,51 @@
             <div class="btn-row">
               <button type="button" class="btn-primary" id="imCropApply" disabled>切り取る</button>
               <button type="button" id="imCropClear">選択をクリア</button>
+            </div>
+          </div>
+
+          <div class="ed-group hidden" id="imPanelCut">
+            <div class="ed-head"><h3>切り取り</h3></div>
+            <p class="split-empty" style="margin-top:2px">枠は最初から画像全体に出ています。隅や辺の丸をドラッグで調整し、枠の中をドラッグで移動できます。枠の外は暗く表示されます。</p>
+            <div class="ed-head" style="margin-top:12px"><h3>アスペクト比</h3></div>
+            <div class="xchips" style="margin-top:6px" id="imCutAspects">
+              <button type="button" class="xchip active" data-aspect="free">自由</button>
+              <button type="button" class="xchip" data-aspect="orig">元の比</button>
+              <button type="button" class="xchip" data-aspect="1:1">1:1</button>
+              <button type="button" class="xchip" data-aspect="16:9">16:9</button>
+              <button type="button" class="xchip" data-aspect="4:3">4:3</button>
+              <button type="button" class="xchip" data-aspect="3:2">3:2</button>
+            </div>
+            <p class="ed-seg-target" id="imCutInfo" style="margin-top:10px"></p>
+            <div class="ed-head" style="margin-top:12px">
+              <h3>傾き補正</h3>
+              <span class="val" id="imCutAngleVal">0.0°</span>
+            </div>
+            <input type="range" id="imCutAngle" min="-45" max="45" step="0.1" value="0" aria-label="傾き補正" />
+            <div class="ed-lab" aria-hidden="true"><span>-45°</span><span>0°</span><span>+45°</span></div>
+            <div class="ed-head" style="margin-top:12px"><h3>回転・反転</h3></div>
+            <div class="im-cut-actions" style="margin-top:6px">
+              <button type="button" id="imCutRotL">⟲ 左90°</button>
+              <button type="button" id="imCutRotR">右90° ⟳</button>
+              <button type="button" class="im-cut-flip" id="imCutFlipH" aria-pressed="false">左右反転</button>
+              <button type="button" class="im-cut-flip" id="imCutFlipV" aria-pressed="false">上下反転</button>
+            </div>
+            <div class="ed-head" style="margin-top:14px">
+              <h3>遠近補正（垂直）</h3>
+              <span class="val" id="imCutPerspVVal">0</span>
+            </div>
+            <input type="range" id="imCutPerspV" min="-100" max="100" step="1" value="0" aria-label="遠近補正 垂直" />
+            <div class="ed-lab" aria-hidden="true"><span>上が広い</span><span>0</span><span>上が狭い</span></div>
+            <div class="ed-head" style="margin-top:12px">
+              <h3>遠近補正（水平）</h3>
+              <span class="val" id="imCutPerspHVal">0</span>
+            </div>
+            <input type="range" id="imCutPerspH" min="-100" max="100" step="1" value="0" aria-label="遠近補正 水平" />
+            <div class="ed-lab" aria-hidden="true"><span>左が広い</span><span>0</span><span>左が狭い</span></div>
+            <p class="split-empty">遠近補正は帯状分割による近似ワープで処理します。</p>
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="imCutApply">適用</button>
+              <button type="button" id="imCutReset">リセット</button>
             </div>
           </div>
 
@@ -1029,7 +1118,9 @@
             <div class="ed-lab" aria-hidden="true"><span>なし</span><span>強い</span></div>
             <div class="btn-row">
               <button type="button" class="btn-primary" id="imBlurApply" disabled>ぼかしを適用</button>
+              <button type="button" id="imBlurRemove" disabled>ぼかしを外す</button>
             </div>
+            <p class="split-empty">「ぼかしを外す」は全体ぼかしを適用する直前の状態に戻します。適用後に他の編集をしていた場合、その編集も一緒に巻き戻ります。部分加工のぼかしは対象外です。</p>
           </div>
 
           <div class="ed-group hidden" id="imPanelRegion">
@@ -1090,6 +1181,7 @@
         <div class="error hidden" id="imErrorBox" role="alert"></div>
       </div><!-- /viewImage -->
     </main>
+    <span class="app-version" id="appVersion" title="バージョン"></span>
 
     <script src="data:application/javascript;base64,IWZ1bmN0aW9uKGUsdCl7Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzJiYib2JqZWN0Ij09dHlwZW9mIG1vZHVsZT9tb2R1bGUuZXhwb3J0cz10KCk6ImZ1bmN0aW9uIj09dHlwZW9mIGRlZmluZSYmZGVmaW5lLmFtZD9kZWZpbmUoW10sdCk6Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzP2V4cG9ydHMuRkZtcGVnV0FTTT10KCk6ZS5GRm1wZWdXQVNNPXQoKX0oc2VsZiwoKCk9PigoKT0+eyJ1c2Ugc3RyaWN0Ijt2YXIgZT17bTp7fSxkOih0LHMpPT57Zm9yKHZhciByIGluIHMpZS5vKHMscikmJiFlLm8odCxyKSYmT2JqZWN0LmRlZmluZVByb3BlcnR5KHQscix7ZW51bWVyYWJsZTohMCxnZXQ6c1tyXX0pfSx1OmU9PmUrIi5mZm1wZWcuanMifTtlLmc9ZnVuY3Rpb24oKXtpZigib2JqZWN0Ij09dHlwZW9mIGdsb2JhbFRoaXMpcmV0dXJuIGdsb2JhbFRoaXM7dHJ5e3JldHVybiB0aGlzfHxuZXcgRnVuY3Rpb24oInJldHVybiB0aGlzIikoKX1jYXRjaChlKXtpZigib2JqZWN0Ij09dHlwZW9mIHdpbmRvdylyZXR1cm4gd2luZG93fX0oKSxlLm89KGUsdCk9Pk9iamVjdC5wcm90b3R5cGUuaGFzT3duUHJvcGVydHkuY2FsbChlLHQpLGUucj1lPT57InVuZGVmaW5lZCIhPXR5cGVvZiBTeW1ib2wmJlN5bWJvbC50b1N0cmluZ1RhZyYmT2JqZWN0LmRlZmluZVByb3BlcnR5KGUsU3ltYm9sLnRvU3RyaW5nVGFnLHt2YWx1ZToiTW9kdWxlIn0pLE9iamVjdC5kZWZpbmVQcm9wZXJ0eShlLCJfX2VzTW9kdWxlIix7dmFsdWU6ITB9KX0sKCgpPT57dmFyIHQ7ZS5nLmltcG9ydFNjcmlwdHMmJih0PWUuZy5sb2NhdGlvbisiIik7dmFyIHM9ZS5nLmRvY3VtZW50O2lmKCF0JiZzJiYocy5jdXJyZW50U2NyaXB0JiYodD1zLmN1cnJlbnRTY3JpcHQuc3JjKSwhdCkpe3ZhciByPXMuZ2V0RWxlbWVudHNCeVRhZ05hbWUoInNjcmlwdCIpO2lmKHIubGVuZ3RoKWZvcih2YXIgYT1yLmxlbmd0aC0xO2E+LTEmJiF0Oyl0PXJbYS0tXS5zcmN9aWYoIXQpdGhyb3cgbmV3IEVycm9yKCJBdXRvbWF0aWMgcHVibGljUGF0aCBpcyBub3Qgc3VwcG9ydGVkIGluIHRoaXMgYnJvd3NlciIpO3Q9dC5yZXBsYWNlKC8jLiokLywiIikucmVwbGFjZSgvXD8uKiQvLCIiKS5yZXBsYWNlKC9cL1teXC9dKyQvLCIvIiksZS5wPXR9KSgpLGUuYj1kb2N1bWVudC5iYXNlVVJJfHxzZWxmLmxvY2F0aW9uLmhyZWY7dmFyIHQscz17fTtlLnIocyksZS5kKHMse0ZGRlNUeXBlOigpPT5uLEZGbXBlZzooKT0+aX0pLGZ1bmN0aW9uKGUpe2UuTE9BRD0iTE9BRCIsZS5FWEVDPSJFWEVDIixlLkZGUFJPQkU9IkZGUFJPQkUiLGUuV1JJVEVfRklMRT0iV1JJVEVfRklMRSIsZS5SRUFEX0ZJTEU9IlJFQURfRklMRSIsZS5ERUxFVEVfRklMRT0iREVMRVRFX0ZJTEUiLGUuUkVOQU1FPSJSRU5BTUUiLGUuQ1JFQVRFX0RJUj0iQ1JFQVRFX0RJUiIsZS5MSVNUX0RJUj0iTElTVF9ESVIiLGUuREVMRVRFX0RJUj0iREVMRVRFX0RJUiIsZS5FUlJPUj0iRVJST1IiLGUuRE9XTkxPQUQ9IkRPV05MT0FEIixlLlBST0dSRVNTPSJQUk9HUkVTUyIsZS5MT0c9IkxPRyIsZS5NT1VOVD0iTU9VTlQiLGUuVU5NT1VOVD0iVU5NT1VOVCJ9KHR8fCh0PXt9KSk7Y29uc3Qgcj0oKCk9PntsZXQgZT0wO3JldHVybigpPT5lKyt9KSgpLGE9KG5ldyBFcnJvcigidW5rbm93biBtZXNzYWdlIHR5cGUiKSxuZXcgRXJyb3IoImZmbXBlZyBpcyBub3QgbG9hZGVkLCBjYWxsIGBhd2FpdCBmZm1wZWcubG9hZCgpYCBmaXJzdCIpKSxvPW5ldyBFcnJvcigiY2FsbGVkIEZGbXBlZy50ZXJtaW5hdGUoKSIpO25ldyBFcnJvcigiZmFpbGVkIHRvIGltcG9ydCBmZm1wZWctY29yZS5qcyIpO2NsYXNzIGl7I2U9bnVsbDsjdD17fTsjcz17fTsjcj1bXTsjYT1bXTtsb2FkZWQ9ITE7I289KCk9Pnt0aGlzLiNlJiYodGhpcy4jZS5vbm1lc3NhZ2U9KHtkYXRhOntpZDplLHR5cGU6cyxkYXRhOnJ9fSk9Pntzd2l0Y2gocyl7Y2FzZSB0LkxPQUQ6dGhpcy5sb2FkZWQ9ITAsdGhpcy4jdFtlXShyKTticmVhaztjYXNlIHQuTU9VTlQ6Y2FzZSB0LlVOTU9VTlQ6Y2FzZSB0LkVYRUM6Y2FzZSB0LkZGUFJPQkU6Y2FzZSB0LldSSVRFX0ZJTEU6Y2FzZSB0LlJFQURfRklMRTpjYXNlIHQuREVMRVRFX0ZJTEU6Y2FzZSB0LlJFTkFNRTpjYXNlIHQuQ1JFQVRFX0RJUjpjYXNlIHQuTElTVF9ESVI6Y2FzZSB0LkRFTEVURV9ESVI6dGhpcy4jdFtlXShyKTticmVhaztjYXNlIHQuTE9HOnRoaXMuI3IuZm9yRWFjaCgoZT0+ZShyKSkpO2JyZWFrO2Nhc2UgdC5QUk9HUkVTUzp0aGlzLiNhLmZvckVhY2goKGU9PmUocikpKTticmVhaztjYXNlIHQuRVJST1I6dGhpcy4jc1tlXShyKX1kZWxldGUgdGhpcy4jdFtlXSxkZWxldGUgdGhpcy4jc1tlXX0pfTsjaT0oe3R5cGU6ZSxkYXRhOnR9LHM9W10sbyk9PnRoaXMuI2U/bmV3IFByb21pc2UoKChhLGkpPT57Y29uc3Qgbj1yKCk7dGhpcy4jZSYmdGhpcy4jZS5wb3N0TWVzc2FnZSh7aWQ6bix0eXBlOmUsZGF0YTp0fSxzKSx0aGlzLiN0W25dPWEsdGhpcy4jc1tuXT1pLG8/LmFkZEV2ZW50TGlzdGVuZXIoImFib3J0IiwoKCk9PntpKG5ldyBET01FeGNlcHRpb24oYE1lc3NhZ2UgIyAke259IHdhcyBhYm9ydGVkYCwiQWJvcnRFcnJvciIpKX0pLHtvbmNlOiEwfSl9KSk6UHJvbWlzZS5yZWplY3QoYSk7b24oZSx0KXsibG9nIj09PWU/dGhpcy4jci5wdXNoKHQpOiJwcm9ncmVzcyI9PT1lJiZ0aGlzLiNhLnB1c2godCl9b2ZmKGUsdCl7ImxvZyI9PT1lP3RoaXMuI3I9dGhpcy4jci5maWx0ZXIoKGU9PmUhPT10KSk6InByb2dyZXNzIj09PWUmJih0aGlzLiNhPXRoaXMuI2EuZmlsdGVyKChlPT5lIT09dCkpKX1sb2FkPSh7Y2xhc3NXb3JrZXJVUkw6cywuLi5yfT17fSx7c2lnbmFsOmF9PXt9KT0+KHRoaXMuI2V8fCh0aGlzLiNlPXM/bmV3IFdvcmtlcihuZXcgVVJMKHMsImZpbGU6Ly8vVXNlcnMvZm9jdXMvUHJvamVjdHMvZmZtcGVnLndhc20vcGFja2FnZXMvZmZtcGVnL2Rpc3QvZXNtL2NsYXNzZXMuanMiKSx7dHlwZToibW9kdWxlIn0pOm5ldyBXb3JrZXIobmV3IFVSTChlLnArZS51KDgxNCksZS5iKSx7dHlwZTp2b2lkIDB9KSx0aGlzLiNvKCkpLHRoaXMuI2koe3R5cGU6dC5MT0FELGRhdGE6cn0sdm9pZCAwLGEpKTtleGVjPShlLHM9LTEse3NpZ25hbDpyfT17fSk9PnRoaXMuI2koe3R5cGU6dC5FWEVDLGRhdGE6e2FyZ3M6ZSx0aW1lb3V0OnN9fSx2b2lkIDAscik7ZmZwcm9iZT0oZSxzPS0xLHtzaWduYWw6cn09e30pPT50aGlzLiNpKHt0eXBlOnQuRkZQUk9CRSxkYXRhOnthcmdzOmUsdGltZW91dDpzfX0sdm9pZCAwLHIpO3Rlcm1pbmF0ZT0oKT0+e2NvbnN0IGU9T2JqZWN0LmtleXModGhpcy4jcyk7Zm9yKGNvbnN0IHQgb2YgZSl0aGlzLiNzW3RdKG8pLGRlbGV0ZSB0aGlzLiNzW3RdLGRlbGV0ZSB0aGlzLiN0W3RdO3RoaXMuI2UmJih0aGlzLiNlLnRlcm1pbmF0ZSgpLHRoaXMuI2U9bnVsbCx0aGlzLmxvYWRlZD0hMSl9O3dyaXRlRmlsZT0oZSxzLHtzaWduYWw6cn09e30pPT57Y29uc3QgYT1bXTtyZXR1cm4gcyBpbnN0YW5jZW9mIFVpbnQ4QXJyYXkmJmEucHVzaChzLmJ1ZmZlciksdGhpcy4jaSh7dHlwZTp0LldSSVRFX0ZJTEUsZGF0YTp7cGF0aDplLGRhdGE6c319LGEscil9O21vdW50PShlLHMscik9PnRoaXMuI2koe3R5cGU6dC5NT1VOVCxkYXRhOntmc1R5cGU6ZSxvcHRpb25zOnMsbW91bnRQb2ludDpyfX0sW10pO3VubW91bnQ9ZT0+dGhpcy4jaSh7dHlwZTp0LlVOTU9VTlQsZGF0YTp7bW91bnRQb2ludDplfX0sW10pO3JlYWRGaWxlPShlLHM9ImJpbmFyeSIse3NpZ25hbDpyfT17fSk9PnRoaXMuI2koe3R5cGU6dC5SRUFEX0ZJTEUsZGF0YTp7cGF0aDplLGVuY29kaW5nOnN9fSx2b2lkIDAscik7ZGVsZXRlRmlsZT0oZSx7c2lnbmFsOnN9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LkRFTEVURV9GSUxFLGRhdGE6e3BhdGg6ZX19LHZvaWQgMCxzKTtyZW5hbWU9KGUscyx7c2lnbmFsOnJ9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LlJFTkFNRSxkYXRhOntvbGRQYXRoOmUsbmV3UGF0aDpzfX0sdm9pZCAwLHIpO2NyZWF0ZURpcj0oZSx7c2lnbmFsOnN9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LkNSRUFURV9ESVIsZGF0YTp7cGF0aDplfX0sdm9pZCAwLHMpO2xpc3REaXI9KGUse3NpZ25hbDpzfT17fSk9PnRoaXMuI2koe3R5cGU6dC5MSVNUX0RJUixkYXRhOntwYXRoOmV9fSx2b2lkIDAscyk7ZGVsZXRlRGlyPShlLHtzaWduYWw6c309e30pPT50aGlzLiNpKHt0eXBlOnQuREVMRVRFX0RJUixkYXRhOntwYXRoOmV9fSx2b2lkIDAscyl9dmFyIG47cmV0dXJuIGZ1bmN0aW9uKGUpe2UuTUVNRlM9Ik1FTUZTIixlLk5PREVGUz0iTk9ERUZTIixlLk5PREVSQVdGUz0iTk9ERVJBV0ZTIixlLklEQkZTPSJJREJGUyIsZS5XT1JLRVJGUz0iV09SS0VSRlMiLGUuUFJPWFlGUz0iUFJPWFlGUyJ9KG58fChuPXt9KSksc30pKCkpKTsKLy8jIHNvdXJjZU1hcHBpbmdVUkw9ZmZtcGVnLmpzLm1hcA=="></script>
     <script src="data:application/javascript;base64,IWZ1bmN0aW9uKGUsdCl7Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzJiYib2JqZWN0Ij09dHlwZW9mIG1vZHVsZT9tb2R1bGUuZXhwb3J0cz10KCk6ImZ1bmN0aW9uIj09dHlwZW9mIGRlZmluZSYmZGVmaW5lLmFtZD9kZWZpbmUoW10sdCk6Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzP2V4cG9ydHMuRkZtcGVnVXRpbD10KCk6ZS5GRm1wZWdVdGlsPXQoKX0oc2VsZiwoKCk9PigoKT0+eyJ1c2Ugc3RyaWN0Ijt2YXIgZT17NTkxOihlLHQpPT57T2JqZWN0LmRlZmluZVByb3BlcnR5KHQsIl9fZXNNb2R1bGUiLHt2YWx1ZTohMH0pLHQuSGVhZGVyQ29udGVudExlbmd0aD12b2lkIDAsdC5IZWFkZXJDb250ZW50TGVuZ3RoPSJDb250ZW50LUxlbmd0aCJ9LDQzMTooZSx0KT0+e09iamVjdC5kZWZpbmVQcm9wZXJ0eSh0LCJfX2VzTW9kdWxlIix7dmFsdWU6ITB9KSx0LkVSUk9SX0lOQ09NUExFVEVEX0RPV05MT0FEPXQuRVJST1JfUkVTUE9OU0VfQk9EWV9SRUFERVI9dm9pZCAwLHQuRVJST1JfUkVTUE9OU0VfQk9EWV9SRUFERVI9bmV3IEVycm9yKCJmYWlsZWQgdG8gZ2V0IHJlc3BvbnNlIGJvZHkgcmVhZGVyIiksdC5FUlJPUl9JTkNPTVBMRVRFRF9ET1dOTE9BRD1uZXcgRXJyb3IoImZhaWxlZCB0byBjb21wbGV0ZSBkb3dubG9hZCIpfSw5MTU6ZnVuY3Rpb24oZSx0LG8pe3ZhciByPXRoaXMmJnRoaXMuX19hd2FpdGVyfHxmdW5jdGlvbihlLHQsbyxyKXtyZXR1cm4gbmV3KG98fChvPVByb21pc2UpKSgoZnVuY3Rpb24obixpKXtmdW5jdGlvbiBkKGUpe3RyeXtsKHIubmV4dChlKSl9Y2F0Y2goZSl7aShlKX19ZnVuY3Rpb24gYShlKXt0cnl7bChyLnRocm93KGUpKX1jYXRjaChlKXtpKGUpfX1mdW5jdGlvbiBsKGUpe3ZhciB0O2UuZG9uZT9uKGUudmFsdWUpOih0PWUudmFsdWUsdCBpbnN0YW5jZW9mIG8/dDpuZXcgbygoZnVuY3Rpb24oZSl7ZSh0KX0pKSkudGhlbihkLGEpfWwoKHI9ci5hcHBseShlLHR8fFtdKSkubmV4dCgpKX0pKX07T2JqZWN0LmRlZmluZVByb3BlcnR5KHQsIl9fZXNNb2R1bGUiLHt2YWx1ZTohMH0pLHQudG9CbG9iVVJMPXQuZG93bmxvYWRXaXRoUHJvZ3Jlc3M9dC5pbXBvcnRTY3JpcHQ9dC5mZXRjaEZpbGU9dm9pZCAwO2NvbnN0IG49byg0MzEpLGk9byg1OTEpO3QuZmV0Y2hGaWxlPWU9PnIodm9pZCAwLHZvaWQgMCx2b2lkIDAsKGZ1bmN0aW9uKigpe2xldCB0O2lmKCJzdHJpbmciPT10eXBlb2YgZSl0PS9kYXRhOl9kYXRhXC8oW2EtekEtWl0qKTtiYXNlNjQsKFteIl0qKS8udGVzdChlKT9hdG9iKGUuc3BsaXQoIiwiKVsxXSkuc3BsaXQoIiIpLm1hcCgoZT0+ZS5jaGFyQ29kZUF0KDApKSk6eWllbGQoeWllbGQgZmV0Y2goZSkpLmFycmF5QnVmZmVyKCk7ZWxzZSBpZihlIGluc3RhbmNlb2YgVVJMKXQ9eWllbGQoeWllbGQgZmV0Y2goZSkpLmFycmF5QnVmZmVyKCk7ZWxzZXtpZighKGUgaW5zdGFuY2VvZiBGaWxlfHxlIGluc3RhbmNlb2YgQmxvYikpcmV0dXJuIG5ldyBVaW50OEFycmF5O3Q9eWllbGQobz1lLG5ldyBQcm9taXNlKCgoZSx0KT0+e2NvbnN0IHI9bmV3IEZpbGVSZWFkZXI7ci5vbmxvYWQ9KCk9Pntjb25zdHtyZXN1bHQ6dH09cjt0IGluc3RhbmNlb2YgQXJyYXlCdWZmZXI/ZShuZXcgVWludDhBcnJheSh0KSk6ZShuZXcgVWludDhBcnJheSl9LHIub25lcnJvcj1lPT57dmFyIG8scjt0KEVycm9yKGBGaWxlIGNvdWxkIG5vdCBiZSByZWFkISBDb2RlPSR7KG51bGw9PT0ocj1udWxsPT09KG89bnVsbD09ZT92b2lkIDA6ZS50YXJnZXQpfHx2b2lkIDA9PT1vP3ZvaWQgMDpvLmVycm9yKXx8dm9pZCAwPT09cj92b2lkIDA6ci5jb2RlKXx8LTF9YCkpfSxyLnJlYWRBc0FycmF5QnVmZmVyKG8pfSkpKX12YXIgbztyZXR1cm4gbmV3IFVpbnQ4QXJyYXkodCl9KSksdC5pbXBvcnRTY3JpcHQ9ZT0+cih2b2lkIDAsdm9pZCAwLHZvaWQgMCwoZnVuY3Rpb24qKCl7cmV0dXJuIG5ldyBQcm9taXNlKCh0PT57Y29uc3Qgbz1kb2N1bWVudC5jcmVhdGVFbGVtZW50KCJzY3JpcHQiKSxyPSgpPT57by5yZW1vdmVFdmVudExpc3RlbmVyKCJsb2FkIixyKSx0KCl9O28uc3JjPWUsby50eXBlPSJ0ZXh0L2phdmFzY3JpcHQiLG8uYWRkRXZlbnRMaXN0ZW5lcigibG9hZCIsciksZG9jdW1lbnQuZ2V0RWxlbWVudHNCeVRhZ05hbWUoImhlYWQiKVswXS5hcHBlbmRDaGlsZChvKX0pKX0pKSx0LmRvd25sb2FkV2l0aFByb2dyZXNzPShlLHQpPT5yKHZvaWQgMCx2b2lkIDAsdm9pZCAwLChmdW5jdGlvbiooKXt2YXIgbztjb25zdCByPXlpZWxkIGZldGNoKGUpO2xldCBkO3RyeXtjb25zdCBhPXBhcnNlSW50KHIuaGVhZGVycy5nZXQoaS5IZWFkZXJDb250ZW50TGVuZ3RoKXx8Ii0xIiksbD1udWxsPT09KG89ci5ib2R5KXx8dm9pZCAwPT09bz92b2lkIDA6by5nZXRSZWFkZXIoKTtpZighbCl0aHJvdyBuLkVSUk9SX1JFU1BPTlNFX0JPRFlfUkVBREVSO2NvbnN0IGM9W107bGV0IHM9MDtmb3IoOzspe2NvbnN0e2RvbmU6byx2YWx1ZTpyfT15aWVsZCBsLnJlYWQoKSxpPXI/ci5sZW5ndGg6MDtpZihvKXtpZigtMSE9YSYmYSE9PXMpdGhyb3cgbi5FUlJPUl9JTkNPTVBMRVRFRF9ET1dOTE9BRDt0JiZ0KHt1cmw6ZSx0b3RhbDphLHJlY2VpdmVkOnMsZGVsdGE6aSxkb25lOm99KTticmVha31jLnB1c2gocikscys9aSx0JiZ0KHt1cmw6ZSx0b3RhbDphLHJlY2VpdmVkOnMsZGVsdGE6aSxkb25lOm99KX1jb25zdCBmPW5ldyBVaW50OEFycmF5KHMpO2xldCB1PTA7Zm9yKGNvbnN0IGUgb2YgYylmLnNldChlLHUpLHUrPWUubGVuZ3RoO2Q9Zi5idWZmZXJ9Y2F0Y2gobyl7Y29uc29sZS5sb2coImZhaWxlZCB0byBzZW5kIGRvd25sb2FkIHByb2dyZXNzIGV2ZW50OiAiLG8pLGQ9eWllbGQgci5hcnJheUJ1ZmZlcigpLHQmJnQoe3VybDplLHRvdGFsOmQuYnl0ZUxlbmd0aCxyZWNlaXZlZDpkLmJ5dGVMZW5ndGgsZGVsdGE6MCxkb25lOiEwfSl9cmV0dXJuIGR9KSksdC50b0Jsb2JVUkw9KGUsbyxuPSExLGkpPT5yKHZvaWQgMCx2b2lkIDAsdm9pZCAwLChmdW5jdGlvbiooKXtjb25zdCByPW4/eWllbGQoMCx0LmRvd25sb2FkV2l0aFByb2dyZXNzKShlLGkpOnlpZWxkKHlpZWxkIGZldGNoKGUpKS5hcnJheUJ1ZmZlcigpLGQ9bmV3IEJsb2IoW3JdLHt0eXBlOm99KTtyZXR1cm4gVVJMLmNyZWF0ZU9iamVjdFVSTChkKX0pKX19LHQ9e307cmV0dXJuIGZ1bmN0aW9uIG8ocil7dmFyIG49dFtyXTtpZih2b2lkIDAhPT1uKXJldHVybiBuLmV4cG9ydHM7dmFyIGk9dFtyXT17ZXhwb3J0czp7fX07cmV0dXJuIGVbcl0uY2FsbChpLmV4cG9ydHMsaSxpLmV4cG9ydHMsbyksaS5leHBvcnRzfSg5MTUpfSkoKSkpOw=="></script>
@@ -1143,7 +1235,7 @@
         // App version, shown at the right end of the tab bar so it
         // is always visible on every tab. Bump this one constant on
         // each release; the label renders as "v" + APP_VERSION.
-        var APP_VERSION = '0.0.1';
+        var APP_VERSION = '0.0.2';
 
         var $ = function (id) { return document.getElementById(id); };
         $('appVersion').textContent = 'v' + APP_VERSION;
@@ -5794,10 +5886,35 @@
         // JPEG, any format, input or drop — appeared to do nothing.
         var imTextInput = $('imTextInput'), imTextSize = $('imTextSize'), imTextSizeVal = $('imTextSizeVal');
         var imTextBoldBtn = $('imTextBold'), imTextAddBtn = $('imTextAdd');
+        // Cut-tool element refs, declared up here for the same
+        // reason as the text refs above: imSetTool() runs during
+        // init and touches every tool's panel/canvas, so these must
+        // exist before that first call.
+        var imCutCanvas = $('imCutCanvas'), imCutBox = $('imCutBox');
+        var imCutAngle = $('imCutAngle'), imCutAngleVal = $('imCutAngleVal');
+        var imCutPerspV = $('imCutPerspV'), imCutPerspVVal = $('imCutPerspVVal');
+        var imCutPerspH = $('imCutPerspH'), imCutPerspHVal = $('imCutPerspHVal');
+        var imCutInfo = $('imCutInfo'), imCutApplyBtn = $('imCutApply');
+        var imCutFlipHBtn = $('imCutFlipH'), imCutFlipVBtn = $('imCutFlipV');
+        var imBlurRemoveBtn = $('imBlurRemove');
 
         var imFile = null, imOutName = 'image_edit.png', imBaseName = 'image';
-        var imTool = 'crop';            // 'crop' | 'text' | 'blur' | 'region'
+        var imTool = 'crop';            // 'crop' | 'cut' | 'text' | 'blur' | 'region'
         var imSel = null;               // {x,y,w,h} in canvas pixels, or null
+        // Cut tool state. imCutRect is in TRANSFORMED-image pixels
+        // (after flip/rot90/tilt/perspective), i.e. the pixel space
+        // of imCutCanvas. imCutTransformed caches that transformed
+        // image so preview and apply share exactly the same pixels.
+        var imCutState = { angle: 0, rot: 0, flipH: false, flipV: false, perspV: 0, perspH: 0, aspect: 'free' };
+        var imCutRect = null;           // {x,y,w,h} or null
+        var imCutTransformed = null;    // canvas, or null when stale
+        var imCutDrag = null;
+        var imCutRaf = 0;
+        // Whole-image blur ONLY: canvas snapshot taken immediately
+        // before a whole-image blur is baked. Kept strictly separate
+        // from the region (mosaic panel) blur, which is a normal
+        // bake and is never restored by "ぼかしを外す".
+        var imBlurSnapshot = null;
         var imUndoStack = [];           // cloned canvases, newest last
         var IM_UNDO_MAX = 10;
         var imDrag = null;              // active pointer drag state
@@ -5860,6 +5977,9 @@
           imUndoStack = [];
           imUndoBtn.disabled = true;
           imSel = null;
+          imCutResetState();
+          imBlurSnapshot = null;
+          imBlurRemoveBtn.disabled = true;
           imTextPos = { x: Math.round(sw * 0.06), y: Math.round(sh * 0.92) };
           $('imBlurRange').value = '0';
           $('imBlurVal').textContent = '0';
@@ -5940,8 +6060,8 @@
         });
 
         /* ---- tools ---- */
-        var imToolBtns = { crop: $('imToolCrop'), text: $('imToolText'), blur: $('imToolBlur'), region: $('imToolRegion') };
-        var imToolPanels = { crop: $('imPanelCrop'), text: $('imPanelText'), blur: $('imPanelBlur'), region: $('imPanelRegion') };
+        var imToolBtns = { crop: $('imToolCrop'), cut: $('imToolCut'), text: $('imToolText'), blur: $('imToolBlur'), region: $('imToolRegion') };
+        var imToolPanels = { crop: $('imPanelCrop'), cut: $('imPanelCut'), text: $('imPanelText'), blur: $('imPanelBlur'), region: $('imPanelRegion') };
         function imSetTool(name) {
           imTool = name;
           Object.keys(imToolBtns).forEach(function (k) {
@@ -5950,6 +6070,11 @@
             imToolBtns[k].setAttribute('aria-pressed', on ? 'true' : 'false');
             imToolPanels[k].classList.toggle('hidden', !on);
           });
+          var isCut = name === 'cut';
+          imCutCanvas.classList.toggle('hidden', !isCut);
+          imCanvas.classList.toggle('hidden', isCut);
+          if (isCut && imFile) imCutRenderPreview(true);
+          else imCutRenderBox();
           imRenderSel();
           imRenderTextPrev();
         }
@@ -5994,8 +6119,37 @@
             y: Math.min(Math.max((e.clientY - r.top) * sy, 0), imCanvas.height)
           };
         }
+        function imCutEventPos(e) {
+          var r = imCutCanvas.getBoundingClientRect();
+          if (!r.width || !r.height) return { x: 0, y: 0 };
+          var sx = imCutCanvas.width / r.width, sy = imCutCanvas.height / r.height;
+          return {
+            x: Math.min(Math.max((e.clientX - r.left) * sx, 0), imCutCanvas.width),
+            y: Math.min(Math.max((e.clientY - r.top) * sy, 0), imCutCanvas.height)
+          };
+        }
         imStage.addEventListener('pointerdown', function (e) {
           if (!imFile) return;
+          if (imTool === 'cut') {
+            if (!imCutRect) return;
+            var pc = imCutEventPos(e);
+            var tc = e.target;
+            var inHandle = tc && tc.classList && tc.classList.contains('im-handle') && tc.parentNode === imCutBox;
+            var inBox = tc === imCutBox || (tc && tc.parentNode === imCutBox) || tc === imCutCanvas;
+            if (inHandle) {
+              imCutDrag = { kind: 'resize', dir: tc.getAttribute('data-dir'), start: { x: imCutRect.x, y: imCutRect.y, w: imCutRect.w, h: imCutRect.h }, pt: pc };
+            } else if (tc === imCutBox || (tc && (tc.classList.contains('im-cut-grid-v') || tc.classList.contains('im-cut-grid-h')))) {
+              imCutDrag = { kind: 'move', start: { x: imCutRect.x, y: imCutRect.y, w: imCutRect.w, h: imCutRect.h }, pt: pc };
+            } else if (pc.x >= imCutRect.x && pc.x <= imCutRect.x + imCutRect.w && pc.y >= imCutRect.y && pc.y <= imCutRect.y + imCutRect.h) {
+              imCutDrag = { kind: 'move', start: { x: imCutRect.x, y: imCutRect.y, w: imCutRect.w, h: imCutRect.h }, pt: pc };
+            } else {
+              return;
+            }
+            try { imStage.setPointerCapture(e.pointerId); } catch (err) {}
+            e.preventDefault();
+            imCutRenderBox();
+            return;
+          }
           var p = imEventPos(e);
           if (imTool === 'text') {
             imTextPos = { x: p.x, y: p.y };
@@ -6019,6 +6173,32 @@
           imRenderTextPrev();
         });
         imStage.addEventListener('pointermove', function (e) {
+          if (imTool === 'cut') {
+            if (!imCutDrag || !imCutRect) return;
+            var pc2 = imCutEventPos(e);
+            var TW = imCutCanvas.width, TH = imCutCanvas.height;
+            if (imCutDrag.kind === 'move') {
+              var sm = imCutDrag.start;
+              imCutRect = {
+                x: Math.min(Math.max(sm.x + (pc2.x - imCutDrag.pt.x), 0), TW - sm.w),
+                y: Math.min(Math.max(sm.y + (pc2.y - imCutDrag.pt.y), 0), TH - sm.h),
+                w: sm.w, h: sm.h
+              };
+            } else if (imCutDrag.kind === 'resize') {
+              var sr = imCutDrag.start, dr = imCutDrag.dir;
+              var rx1 = sr.x, ry1 = sr.y, rx2 = sr.x + sr.w, ry2 = sr.y + sr.h;
+              if (dr.indexOf('w') !== -1) rx1 = Math.min(pc2.x, rx2 - 8);
+              if (dr.indexOf('e') !== -1) rx2 = Math.max(pc2.x, rx1 + 8);
+              if (dr.indexOf('n') !== -1) ry1 = Math.min(pc2.y, ry2 - 8);
+              if (dr.indexOf('s') !== -1) ry2 = Math.max(pc2.y, ry1 + 8);
+              rx1 = Math.max(0, rx1); ry1 = Math.max(0, ry1);
+              rx2 = Math.min(TW, rx2); ry2 = Math.min(TH, ry2);
+              imCutRect = { x: rx1, y: ry1, w: rx2 - rx1, h: ry2 - ry1 };
+              imCutFixAspect(dr, sr);
+            }
+            imCutRenderBox();
+            return;
+          }
           if (!imDrag) return;
           var p = imEventPos(e);
           if (imDrag.kind === 'text') {
@@ -6050,6 +6230,7 @@
           imRenderTextPrev();
         });
         function imEndDrag() {
+          if (imCutDrag) { imCutDrag = null; imCutRenderBox(); }
           if (imDrag && imDrag.kind === 'new' && imSel && (imSel.w < 4 || imSel.h < 4)) imSel = null;
           imDrag = null;
           imRenderSel();
@@ -6077,6 +6258,218 @@
         });
         $('imCropClear').addEventListener('click', function () { imSel = null; imRenderSel(); });
         $('imRegionClear').addEventListener('click', function () { imSel = null; imRenderSel(); });
+
+        /* ---- cut tool: iPhone Photos-style 切り取り ----
+           Pipeline (single source of truth for preview AND apply):
+             source canvas
+               -> flip + 90° rotations (canvas transform)
+               -> tilt / straighten (rotate by angle, output is the
+                  rotated image's bounding box; transparent corners
+                  are meant to be trimmed with the frame)
+               -> perspective warp (APPROXIMATION: Canvas 2D has no
+                  perspective transform, so the image is sliced into
+                  72 thin strips and each strip is drawn scaled
+                  linearly across the image — a trapezoidal warp.
+                  The same function renders the preview canvas and
+                  bakes the applied result, so they always match.)
+             -> crop to imCutRect (frame in transformed pixels)   */
+        function imCutAspectRatio() {
+          if (imCutState.aspect === 'free') return 0;
+          if (imCutState.aspect === 'orig') {
+            return (imCutTransformed && imCutTransformed.height) ? imCutTransformed.width / imCutTransformed.height : (imCanvas.height ? imCanvas.width / imCanvas.height : 0);
+          }
+          var parts = imCutState.aspect.split(':');
+          return parseFloat(parts[0]) / parseFloat(parts[1]);
+        }
+        function imCutFitRectToAspect() {
+          if (!imCutTransformed || !imCutRect) return;
+          var r = imCutAspectRatio();
+          if (!r) return;
+          var TW = imCutTransformed.width, TH = imCutTransformed.height;
+          var w = TW, h = w / r;
+          if (h > TH) { h = TH; w = h * r; }
+          imCutRect = { x: (TW - w) / 2, y: (TH - h) / 2, w: w, h: h };
+        }
+        function imCutFixAspect(dir, start) {
+          var r = imCutAspectRatio();
+          if (!r || !imCutRect || !imCutTransformed) return;
+          var TW = imCutTransformed.width, TH = imCutTransformed.height;
+          var rect = imCutRect;
+          // Derive height from width, anchoring on the dragged edge.
+          var h = rect.w / r;
+          var y;
+          if (dir && dir.indexOf('n') !== -1 && dir.length > 1) { y = rect.y + rect.h - h; }
+          else if (dir && dir.indexOf('s') !== -1) { y = rect.y; }
+          else if (dir === 'n') { y = rect.y + rect.h - h; }
+          else { y = rect.y + (rect.h - h) / 2; }
+          if (h > TH) { h = TH; rect.w = h * r; if (dir && dir.indexOf('w') !== -1 && dir.length > 1) rect.x = start.x + start.w - rect.w; }
+          if (y < 0) y = 0;
+          if (y + h > TH) y = TH - h;
+          rect.y = y; rect.h = h;
+          if (rect.x < 0) rect.x = 0;
+          if (rect.x + rect.w > TW) rect.x = TW - rect.w;
+        }
+        function imCutWarpVertical(src, perspV) {
+          var W = src.width, H = src.height;
+          var out = document.createElement('canvas'); out.width = W; out.height = H;
+          var ctx = out.getContext('2d');
+          var v = perspV / 100 * 0.45;
+          var topScale = 1 - v, bottomScale = 1 + v;
+          var N = 72, strip = H / N;
+          for (var i = 0; i < N; i++) {
+            var t = (i + 0.5) / N;
+            var scale = topScale + (bottomScale - topScale) * t;
+            var dw = W * scale, dx = (W - dw) / 2, sy = i * strip;
+            ctx.drawImage(src, 0, sy, W, strip + 0.5, dx, sy, dw, strip + 1);
+          }
+          return out;
+        }
+        function imCutWarpHorizontal(src, perspH) {
+          var W = src.width, H = src.height;
+          var out = document.createElement('canvas'); out.width = W; out.height = H;
+          var ctx = out.getContext('2d');
+          var v = perspH / 100 * 0.45;
+          var leftScale = 1 - v, rightScale = 1 + v;
+          var N = 72, strip = W / N;
+          for (var i = 0; i < N; i++) {
+            var t = (i + 0.5) / N;
+            var scale = leftScale + (rightScale - leftScale) * t;
+            var dh = H * scale, dy = (H - dh) / 2, sx = i * strip;
+            ctx.drawImage(src, sx, 0, strip + 0.5, H, sx, dy, strip + 1, dh);
+          }
+          return out;
+        }
+        function imCutComputeTransformed() {
+          var src = imCanvas, W = src.width, H = src.height;
+          var rot = ((imCutState.rot % 360) + 360) % 360;
+          var swap = rot === 90 || rot === 270;
+          var base = document.createElement('canvas');
+          base.width = swap ? H : W; base.height = swap ? W : H;
+          var bctx = base.getContext('2d');
+          bctx.translate(base.width / 2, base.height / 2);
+          bctx.scale(imCutState.flipH ? -1 : 1, imCutState.flipV ? -1 : 1);
+          bctx.rotate(rot * Math.PI / 180);
+          bctx.drawImage(src, -W / 2, -H / 2);
+          var tilted = base;
+          if (imCutState.angle) {
+            var rad = imCutState.angle * Math.PI / 180;
+            var cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+            var nW = Math.max(1, Math.round(base.width * cos + base.height * sin));
+            var nH = Math.max(1, Math.round(base.width * sin + base.height * cos));
+            tilted = document.createElement('canvas');
+            tilted.width = nW; tilted.height = nH;
+            var tctx = tilted.getContext('2d');
+            tctx.translate(nW / 2, nH / 2);
+            tctx.rotate(rad);
+            tctx.drawImage(base, -base.width / 2, -base.height / 2);
+          }
+          var warped = tilted;
+          if (imCutState.perspV) warped = imCutWarpVertical(warped, imCutState.perspV);
+          if (imCutState.perspH) warped = imCutWarpHorizontal(warped, imCutState.perspH);
+          return warped;
+        }
+        function imCutRenderBox() {
+          var show = imTool === 'cut' && imFile && imCutRect && imCutTransformed;
+          imCutBox.classList.toggle('hidden', !show);
+          if (show) {
+            var TW = imCutTransformed.width, TH = imCutTransformed.height;
+            imCutBox.style.left = (imCutRect.x / TW * 100) + '%';
+            imCutBox.style.top = (imCutRect.y / TH * 100) + '%';
+            imCutBox.style.width = (imCutRect.w / TW * 100) + '%';
+            imCutBox.style.height = (imCutRect.h / TH * 100) + '%';
+            imCutInfo.textContent = '選択中: ' + Math.round(imCutRect.w) + ' × ' + Math.round(imCutRect.h) + ' px（全体 ' + TW + ' × ' + TH + ' px）';
+          }
+          if (imCutApplyBtn) imCutApplyBtn.disabled = !show;
+        }
+        function imCutRenderPreview(keepRect) {
+          if (!imFile) return;
+          imCutTransformed = imCutComputeTransformed();
+          imCutCanvas.width = imCutTransformed.width;
+          imCutCanvas.height = imCutTransformed.height;
+          imCutCanvas.getContext('2d').drawImage(imCutTransformed, 0, 0);
+          if (!keepRect || !imCutRect) {
+            imCutRect = { x: 0, y: 0, w: imCutTransformed.width, h: imCutTransformed.height };
+            imCutFitRectToAspect();
+          } else {
+            // Clamp the kept rect into the (possibly resized) frame space.
+            imCutRect.x = Math.min(Math.max(imCutRect.x, 0), imCutTransformed.width - 8);
+            imCutRect.y = Math.min(Math.max(imCutRect.y, 0), imCutTransformed.height - 8);
+            imCutRect.w = Math.min(imCutRect.w, imCutTransformed.width - imCutRect.x);
+            imCutRect.h = Math.min(imCutRect.h, imCutTransformed.height - imCutRect.y);
+          }
+          imCutRenderBox();
+        }
+        function imCutSchedulePreview() {
+          if (imCutRaf) return;
+          imCutRaf = requestAnimationFrame(function () { imCutRaf = 0; if (imTool === 'cut') imCutRenderPreview(false); });
+        }
+        function imCutSyncControls() {
+          imCutAngle.value = String(imCutState.angle);
+          imCutAngleVal.textContent = Number(imCutState.angle).toFixed(1) + '°';
+          imCutPerspV.value = String(imCutState.perspV);
+          imCutPerspVVal.textContent = String(imCutState.perspV);
+          imCutPerspH.value = String(imCutState.perspH);
+          imCutPerspHVal.textContent = String(imCutState.perspH);
+          imCutFlipHBtn.setAttribute('aria-pressed', imCutState.flipH ? 'true' : 'false');
+          imCutFlipVBtn.setAttribute('aria-pressed', imCutState.flipV ? 'true' : 'false');
+          document.querySelectorAll('#imCutAspects .xchip').forEach(function (x) {
+            x.classList.toggle('active', x.getAttribute('data-aspect') === imCutState.aspect);
+          });
+        }
+        function imCutResetState() {
+          imCutState = { angle: 0, rot: 0, flipH: false, flipV: false, perspV: 0, perspH: 0, aspect: 'free' };
+          imCutRect = null;
+          imCutTransformed = null;
+          imCutDrag = null;
+          imCutSyncControls();
+          imCutRenderBox();
+        }
+        document.querySelectorAll('#imCutAspects .xchip').forEach(function (b) {
+          b.addEventListener('click', function () {
+            imCutState.aspect = b.getAttribute('data-aspect');
+            imCutSyncControls();
+            if (imCutTransformed) { imCutRect = { x: 0, y: 0, w: imCutTransformed.width, h: imCutTransformed.height }; imCutFitRectToAspect(); imCutRenderBox(); }
+          });
+        });
+        imCutAngle.addEventListener('input', function () {
+          imCutState.angle = parseFloat(imCutAngle.value) || 0;
+          imCutAngleVal.textContent = Number(imCutState.angle).toFixed(1) + '°';
+          imCutSchedulePreview();
+        });
+        imCutPerspV.addEventListener('input', function () {
+          imCutState.perspV = parseFloat(imCutPerspV.value) || 0;
+          imCutPerspVVal.textContent = String(imCutState.perspV);
+          imCutSchedulePreview();
+        });
+        imCutPerspH.addEventListener('input', function () {
+          imCutState.perspH = parseFloat(imCutPerspH.value) || 0;
+          imCutPerspHVal.textContent = String(imCutState.perspH);
+          imCutSchedulePreview();
+        });
+        $('imCutRotL').addEventListener('click', function () { imCutState.rot -= 90; imCutRenderPreview(false); });
+        $('imCutRotR').addEventListener('click', function () { imCutState.rot += 90; imCutRenderPreview(false); });
+        imCutFlipHBtn.addEventListener('click', function () { imCutState.flipH = !imCutState.flipH; imCutSyncControls(); imCutRenderPreview(false); });
+        imCutFlipVBtn.addEventListener('click', function () { imCutState.flipV = !imCutState.flipV; imCutSyncControls(); imCutRenderPreview(false); });
+        $('imCutReset').addEventListener('click', function () {
+          imCutResetState();
+          if (imTool === 'cut' && imFile) imCutRenderPreview(false);
+        });
+        imCutApplyBtn.addEventListener('click', function () {
+          if (!imFile || !imCutRect) return;
+          if (!imCutTransformed) imCutRenderPreview(true);
+          var x = Math.round(imCutRect.x), y = Math.round(imCutRect.y);
+          var w = Math.max(1, Math.round(imCutRect.w)), h = Math.max(1, Math.round(imCutRect.h));
+          imPushUndo();
+          var tmp = document.createElement('canvas');
+          tmp.width = w; tmp.height = h;
+          tmp.getContext('2d').drawImage(imCutTransformed, x, y, w, h, 0, 0, w, h);
+          imCanvas.width = w; imCanvas.height = h;
+          imCtx.drawImage(tmp, 0, 0);
+          if (imTextPos) { imTextPos.x = Math.min(imTextPos.x, w); imTextPos.y = Math.min(imTextPos.y, h); }
+          imCutResetState();
+          imAfterEdit(false);
+          if (imTool === 'cut') imCutRenderPreview(false);
+        });
 
         /* ---- text ---- */
         // (imTextInput & friends are declared with the element refs
@@ -6170,9 +6563,32 @@
         imBlurApply.addEventListener('click', function () {
           var v = parseFloat(imBlurRange.value);
           if (!(v > 0) || !imFile) return;
+          // Dedicated pre-blur snapshot for "ぼかしを外す" (whole-image
+          // blur only; region blur never touches this).
+          var snap = document.createElement('canvas');
+          snap.width = imCanvas.width; snap.height = imCanvas.height;
+          snap.getContext('2d').drawImage(imCanvas, 0, 0);
+          imBlurSnapshot = snap;
           imPushUndo();
           var blurred = imBlurredCopy(v * imScale());
           imCtx.drawImage(blurred, 0, 0);
+          imBlurRange.value = '0';
+          imBlurVal.textContent = '0';
+          imBlurApply.disabled = true;
+          imBlurRemoveBtn.disabled = false;
+          imAfterEdit(false);
+        });
+        imBlurRemoveBtn.addEventListener('click', function () {
+          if (!imBlurSnapshot || !imFile) return;
+          // The removal itself goes on the normal undo stack, so
+          // Undo brings the blurred state back.
+          imPushUndo();
+          var snap2 = imBlurSnapshot;
+          imBlurSnapshot = null;
+          imBlurRemoveBtn.disabled = true;
+          imCanvas.width = snap2.width; imCanvas.height = snap2.height;
+          imCtx.drawImage(snap2, 0, 0);
+          imSel = null;
           imBlurRange.value = '0';
           imBlurVal.textContent = '0';
           imBlurApply.disabled = true;
@@ -6338,6 +6754,9 @@
           imUndoBtn.disabled = true;
           imTextPos = null;
           imTextInput.value = '';
+          imBlurSnapshot = null;
+          imBlurRemoveBtn.disabled = true;
+          if (typeof imCutResetState === 'function') imCutResetState();
           imBlurRange.value = '0';
           imBlurVal.textContent = '0';
           imCanvas.style.filter = '';
@@ -6347,6 +6766,10 @@
           imDownloadBtn.removeAttribute('href');
           imPanel.classList.add('hidden');
           imDrop.classList.remove('hidden');
+          imCanvas.classList.remove('hidden');
+          imCutCanvas.classList.add('hidden');
+          imCutBox.classList.add('hidden');
+          if (typeof imSetTool === 'function') { try { imSetTool('crop'); } catch (e) {} }
           hideImError();
           imRenderTextPrev();
           window.scrollTo({ top: 0, behavior: 'smooth' });
