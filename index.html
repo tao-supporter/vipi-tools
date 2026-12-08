@@ -908,7 +908,7 @@
         <header class="hero">
           <p class="brand-sub">IMAGE EDITOR</p>
           <h1>画像編集</h1>
-          <p class="lead">画像をアップロードして、トリミング・文字入れ・ぼかし・モザイクができます。保存は <strong>PNG で無劣化</strong> です。</p>
+          <p class="lead">画像をアップロードして、トリミング・文字入れ・ぼかし・モザイクができます。保存は <strong>PNG（無劣化）</strong>／JPEG から選べます。</p>
           <ol class="steps">
             <li><span class="n">1</span>Select</li><li class="arr">→</li>
             <li><span class="n">2</span>Crop</li><li class="arr">→</li>
@@ -1042,8 +1042,21 @@
             </div>
           </div>
 
-          <div style="margin-top:18px" class="btn-row">
-            <button type="button" class="btn-primary" id="imSaveBtn">Save <small>PNGで保存（無劣化）</small></button>
+          <div class="ed-head" style="margin-top:18px"><h3>保存形式</h3></div>
+          <div class="xchips" id="imFormatChips">
+            <button type="button" class="xchip active" data-fmt="png">PNG（無劣化）</button>
+            <button type="button" class="xchip" data-fmt="jpeg">JPEG</button>
+          </div>
+          <div id="imJpegQualityWrap" class="hidden">
+            <div class="ed-head" style="margin-top:12px">
+              <h3>JPEG画質</h3>
+              <span class="val" id="imJpegQualityVal">92</span>
+            </div>
+            <input type="range" id="imJpegQuality" min="10" max="100" step="1" value="92" aria-label="JPEG画質" />
+            <div class="ed-lab" aria-hidden="true"><span>ファイル小</span><span>高画質</span></div>
+          </div>
+          <div style="margin-top:14px" class="btn-row">
+            <button type="button" class="btn-primary" id="imSaveBtn">Save <small id="imSaveBtnNote">PNGで保存（無劣化）</small></button>
             <a class="btn" id="imDownloadBtn" href="#" download>Download</a>
           </div>
           <p class="plan-detail" id="imSaveNote">PNG で書き出すため、JPEG の画像も再圧縮されずに保存できます。</p>
@@ -5740,8 +5753,9 @@
            leaves the browser. The canvas always holds the image at
            its ORIGINAL pixel size; CSS only scales the display.
            Every bake operation first pushes a snapshot onto a
-           bounded undo stack. Saving is always PNG, so a JPEG
-           source is never re-compressed.
+           bounded undo stack. Saving defaults to PNG (lossless,
+           so a JPEG source is never re-compressed); a JPEG encode
+           with a quality setting is available as an option.
            ============================================================ */
 
         var imDrop = $('imDrop'), imFileInput = $('imFileInput');
@@ -5750,9 +5764,8 @@
         var imSelBox = $('imSelBox'), imTextDot = $('imTextDot'), imTextPrev = $('imTextPrev');
         var imMeta = $('imMeta'), imErrorBox = $('imErrorBox');
         var imUndoBtn = $('imUndoBtn');
-        var IM_OK_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'heic', 'heif', 'avif', 'tif', 'tiff'];
 
-        var imFile = null, imOutName = 'image_edit.png';
+        var imFile = null, imOutName = 'image_edit.png', imBaseName = 'image';
         var imTool = 'crop';            // 'crop' | 'text' | 'blur' | 'region'
         var imSel = null;               // {x,y,w,h} in canvas pixels, or null
         var imUndoStack = [];           // cloned canvases, newest last
@@ -5762,6 +5775,7 @@
         var imTextColor = '#ffffff';
         var imRegionType = 'mosaic';
         var imSaveBlob = null, imSaveURL = null, imSaveDirty = true;
+        var imSaveFormat = 'png';       // 'png' (lossless) | 'jpeg'
         // CanvasRenderingContext2D.filter is missing on older
         // Safari; blur then falls back to a downscale/upscale pass.
         var imFilterOK = (function () {
@@ -5804,7 +5818,7 @@
         function imAfterEdit(keepFilterPreview) {
           if (!keepFilterPreview) { imCanvas.style.filter = ''; }
           imSaveDirty = true;
-          imMeta.textContent = (imFile ? imFile.name + ' · ' : '') + imCanvas.width + ' × ' + imCanvas.height + ' px · PNGで保存';
+          imMeta.textContent = (imFile ? imFile.name + ' · ' : '') + imCanvas.width + ' × ' + imCanvas.height + ' px · ' + (imSaveFormat === 'jpeg' ? 'JPEG' : 'PNG') + 'で保存';
           imRenderSel();
           imRenderTextPrev();
         }
@@ -5822,21 +5836,25 @@
           $('imBlurApply').disabled = true;
           imAfterEdit(false);
         }
+        function imSyncOutName() {
+          imOutName = imBaseName + '_edit' + (imSaveFormat === 'jpeg' ? '.jpg' : '.png');
+        }
         function imSelectFile(file) {
           if (!file) return;
           hideImError();
-          var ext = extOf(file.name);
-          var isImage = (file.type && file.type.indexOf('image/') === 0) || IM_OK_EXT.indexOf(ext) !== -1;
-          if (!isImage) {
-            showImError('対応していない形式です: ' + file.name + '\n対応形式: .png / .jpg / .webp / .gif / .bmp / .heic など');
-            return;
-          }
+          // No format-name gate: a file is accepted whenever the
+          // browser can decode it — JPEG included, whatever its
+          // extension (.jpg / .jpeg / .jfif …) or MIME type says,
+          // and HEIC only where the browser itself can decode it.
+          // Undecodable files land in fail() below.
           imFile = file;
-          imOutName = file.name.replace(/\.[^.]+$/, '') + '_edit.png';
+          imBaseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+          imSyncOutName();
           var url = URL.createObjectURL(file);
           function fail() {
             URL.revokeObjectURL(url);
-            showImError('画像を読み込めませんでした: ' + file.name);
+            imFile = null;
+            showImError('画像を読み込めませんでした: ' + file.name + '\n対応形式: PNG / JPEG / WEBP / GIF / BMP など、ブラウザで表示できる画像');
           }
           function done(source, sw, sh) {
             URL.revokeObjectURL(url);
@@ -5846,22 +5864,32 @@
             imPanel.classList.remove('hidden');
             imPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
-          if (window.createImageBitmap) {
-            createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bmp) {
+          function viaImage() {
+            var img = new Image();
+            img.onload = function () { done(img, img.naturalWidth, img.naturalHeight); };
+            img.onerror = fail;
+            img.src = url;
+          }
+          function viaBitmap(useOpts) {
+            var p = null;
+            try {
+              p = useOpts
+                ? createImageBitmap(file, { imageOrientation: 'from-image' })
+                : createImageBitmap(file);
+            } catch (e) { p = null; }
+            if (!p || typeof p.then !== 'function') {
+              if (useOpts) viaBitmap(false); else viaImage();
+              return;
+            }
+            p.then(function (bmp) {
               done(bmp, bmp.width, bmp.height);
               if (bmp.close) bmp.close();
             }, function () {
-              var img = new Image();
-              img.onload = function () { done(img, img.naturalWidth, img.naturalHeight); };
-              img.onerror = fail;
-              img.src = url;
+              if (useOpts) viaBitmap(false); else viaImage();
             });
-          } else {
-            var img2 = new Image();
-            img2.onload = function () { done(img2, img2.naturalWidth, img2.naturalHeight); };
-            img2.onerror = fail;
-            img2.src = url;
           }
+          if (window.createImageBitmap) viaBitmap(true);
+          else viaImage();
         }
         imDrop.addEventListener('click', function (e) {
           if (e.target === imDrop || e.target.classList.contains('big') || e.target.classList.contains('small')) imFileInput.click();
@@ -6181,11 +6209,42 @@
           imAfterEdit(false);
         });
 
-        /* ---- save (always PNG = lossless) ---- */
+        /* ---- save (PNG lossless by default, JPEG optional) ---- */
         var imSaveBtn = $('imSaveBtn'), imDownloadBtn = $('imDownloadBtn');
+        document.querySelectorAll('#imFormatChips .xchip').forEach(function (b) {
+          b.addEventListener('click', function () {
+            imSaveFormat = b.getAttribute('data-fmt');
+            document.querySelectorAll('#imFormatChips .xchip').forEach(function (x) { x.classList.toggle('active', x === b); });
+            $('imJpegQualityWrap').classList.toggle('hidden', imSaveFormat !== 'jpeg');
+            $('imSaveBtnNote').textContent = imSaveFormat === 'jpeg' ? 'JPEGで保存' : 'PNGで保存（無劣化）';
+            $('imSaveNote').textContent = imSaveFormat === 'jpeg'
+              ? 'JPEG で書き出します。画質を上げるほどファイルは大きくなります（JPEG は保存時に再圧縮されます）。'
+              : 'PNG で書き出すため、JPEG の画像も再圧縮されずに保存できます。';
+            imSaveDirty = true;
+            imSyncOutName();
+            if (imFile) imAfterEdit(true);
+          });
+        });
+        $('imJpegQuality').addEventListener('input', function () {
+          $('imJpegQualityVal').textContent = $('imJpegQuality').value;
+          imSaveDirty = true;
+        });
         function imPrepareSave() {
           return new Promise(function (resolve, reject) {
             if (imSaveBlob && !imSaveDirty) { resolve(imSaveBlob); return; }
+            var mime = imSaveFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
+            var quality = parseInt($('imJpegQuality').value, 10) / 100;
+            var src = imCanvas;
+            if (imSaveFormat === 'jpeg') {
+              // JPEG has no alpha channel: flatten onto white so
+              // transparent pixels do not turn black.
+              src = document.createElement('canvas');
+              src.width = imCanvas.width; src.height = imCanvas.height;
+              var sctx = src.getContext('2d');
+              sctx.fillStyle = '#ffffff';
+              sctx.fillRect(0, 0, src.width, src.height);
+              sctx.drawImage(imCanvas, 0, 0);
+            }
             function got(blob) {
               if (!blob) { reject(new Error('encode')); return; }
               imSaveBlob = blob;
@@ -6196,20 +6255,23 @@
               imDownloadBtn.setAttribute('download', imOutName);
               resolve(blob);
             }
-            if (imCanvas.toBlob) imCanvas.toBlob(got, 'image/png');
-            else {
+            if (src.toBlob) {
+              if (imSaveFormat === 'jpeg') src.toBlob(got, mime, quality);
+              else src.toBlob(got, mime);
+            } else {
               try {
-                var bin = atob(imCanvas.toDataURL('image/png').split(',')[1]);
+                var dataUrl = imSaveFormat === 'jpeg' ? src.toDataURL(mime, quality) : src.toDataURL(mime);
+                var bin = atob(dataUrl.split(',')[1]);
                 var arr = new Uint8Array(bin.length);
                 for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-                got(new Blob([arr], { type: 'image/png' }));
+                got(new Blob([arr], { type: mime }));
               } catch (e) { reject(e); }
             }
           });
         }
         function imShareImage(blob) {
           var file = null;
-          try { file = new File([blob], imOutName, { type: 'image/png' }); } catch (e) { file = null; }
+          try { file = new File([blob], imOutName, { type: imSaveFormat === 'jpeg' ? 'image/jpeg' : 'image/png' }); } catch (e) { file = null; }
           if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
             navigator.share({ files: [file], title: imOutName }).catch(function (err) {
               if (err && err.name !== 'AbortError') {
@@ -6224,7 +6286,7 @@
           if (!imFile) return;
           hideImError();
           imPrepareSave().then(imShareImage, function () {
-            showImError('PNG への書き出しに失敗しました');
+            showImError('画像の書き出しに失敗しました');
           });
         });
         imDownloadBtn.addEventListener('click', function (e) {
@@ -6232,7 +6294,7 @@
           if (imSaveDirty || !imSaveBlob) {
             e.preventDefault();
             imPrepareSave().then(function () { imDownloadBtn.click(); }, function () {
-              showImError('PNG への書き出しに失敗しました');
+              showImError('画像の書き出しに失敗しました');
             });
           }
         });
