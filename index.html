@@ -269,6 +269,17 @@
         box-shadow: none;
       }
       .tab-btn.active { background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(255,81,71,.25); }
+      .app-version {
+        flex: 0 0 auto;
+        align-self: center;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: .04em;
+        color: var(--muted);
+        padding: 0 10px 0 2px;
+        white-space: nowrap;
+        user-select: none;
+      }
 
       /* ---------- editor (CapCut-style) ---------- */
       .ed-stage { position: sticky; top: 10px; z-index: 6; }
@@ -530,6 +541,7 @@
         <button type="button" class="tab-btn active" id="tabConvert" role="tab" aria-selected="true">動画変換</button>
         <button type="button" class="tab-btn" id="tabEdit" role="tab" aria-selected="false">動画編集</button>
         <button type="button" class="tab-btn" id="tabImage" role="tab" aria-selected="false">画像編集</button>
+        <span class="app-version" id="appVersion" title="バージョン"></span>
       </nav>
 
       <div id="viewConvert">
@@ -1128,7 +1140,13 @@
         var OK_EXT = ['mpg', 'mpeg', 'vob', 'm2v', 'ts', 'm2ts', 'mts'];
         var TS_EXT = ['ts', 'm2ts', 'mts'];
 
+        // App version, shown at the right end of the tab bar so it
+        // is always visible on every tab. Bump this one constant on
+        // each release; the label renders as "v" + APP_VERSION.
+        var APP_VERSION = '0.0.1';
+
         var $ = function (id) { return document.getElementById(id); };
+        $('appVersion').textContent = 'v' + APP_VERSION;
         var drop = $('drop'), fileInput = $('fileInput'), pickBtn = $('pickBtn');
         var infoPanel = $('infoPanel'), probeBtn = $('probeBtn'), convertBtn = $('convertBtn'), resetBtn = $('resetBtn');
         var progressPanel = $('progressPanel'), progressTitle = $('progressTitle');
@@ -5764,6 +5782,18 @@
         var imSelBox = $('imSelBox'), imTextDot = $('imTextDot'), imTextPrev = $('imTextPrev');
         var imMeta = $('imMeta'), imErrorBox = $('imErrorBox');
         var imUndoBtn = $('imUndoBtn');
+        // Text-tool controls live up here with the other element
+        // refs, NOT down in the text section: imRenderTextPrev()
+        // reads them, and imSetTool('crop') already calls it during
+        // init — when they were declared in the later text section
+        // they were still undefined at that point, the TypeError
+        // aborted this whole init block (no stage/tool/save handlers
+        // were ever attached), and the same throw inside
+        // imAfterEdit() stopped done() before it could hide the
+        // drop zone and show the panel, so every upload — PNG,
+        // JPEG, any format, input or drop — appeared to do nothing.
+        var imTextInput = $('imTextInput'), imTextSize = $('imTextSize'), imTextSizeVal = $('imTextSizeVal');
+        var imTextBoldBtn = $('imTextBold'), imTextAddBtn = $('imTextAdd');
 
         var imFile = null, imOutName = 'image_edit.png', imBaseName = 'image';
         var imTool = 'crop';            // 'crop' | 'text' | 'blur' | 'region'
@@ -6049,8 +6079,8 @@
         $('imRegionClear').addEventListener('click', function () { imSel = null; imRenderSel(); });
 
         /* ---- text ---- */
-        var imTextInput = $('imTextInput'), imTextSize = $('imTextSize'), imTextSizeVal = $('imTextSizeVal');
-        var imTextBoldBtn = $('imTextBold'), imTextAddBtn = $('imTextAdd');
+        // (imTextInput & friends are declared with the element refs
+        // at the top of this section — see the note there.)
         function imTextPx() { return Math.max(4, Math.round(imCanvas.width * parseFloat(imTextSize.value) / 100)); }
         function imRenderTextPrev() {
           var show = imTool === 'text' && imFile && imTextPos;
