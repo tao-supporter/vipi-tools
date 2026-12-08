@@ -440,6 +440,79 @@
       .ed-group .btn-row { margin-top: 10px; }
       .ed-group .btn-row > * { min-height: 44px; font-size: 13.5px; }
 
+      /* ---------- image editor ---------- */
+      .im-stage {
+        position: relative;
+        border-radius: 14px;
+        overflow: hidden;
+        background:
+          repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%, rgba(255,255,255,.015) 0% 50%) 0 0 / 22px 22px,
+          #101014;
+        border: 1px solid rgba(255,255,255,.08);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .im-stage canvas { display: block; width: 100%; height: auto; }
+      .im-sel {
+        position: absolute;
+        border: 2px solid #fff;
+        box-shadow: 0 0 0 1px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25);
+        cursor: move;
+        z-index: 3;
+      }
+      .im-handle {
+        position: absolute; width: 26px; height: 26px;
+        margin: -13px 0 0 -13px;
+        background: #fff; border: 1.5px solid rgba(0,0,0,.4);
+        border-radius: 50%;
+        box-shadow: 0 1px 5px rgba(0,0,0,.5);
+        z-index: 4;
+        touch-action: none;
+      }
+      .im-handle[data-dir="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+      .im-handle[data-dir="n"]  { left: 50%; top: 0; cursor: ns-resize; }
+      .im-handle[data-dir="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+      .im-handle[data-dir="e"]  { left: 100%; top: 50%; cursor: ew-resize; }
+      .im-handle[data-dir="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+      .im-handle[data-dir="s"]  { left: 50%; top: 100%; cursor: ns-resize; }
+      .im-handle[data-dir="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+      .im-handle[data-dir="w"]  { left: 0; top: 50%; cursor: ew-resize; }
+      .im-text-prev {
+        position: absolute;
+        transform: translate(0, -100%);
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 3;
+        text-shadow: 0 1px 4px rgba(0,0,0,.65);
+        line-height: 1.25;
+      }
+      .im-text-dot {
+        position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+        border-radius: 50%; background: var(--accent-2);
+        border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.55);
+        pointer-events: none; z-index: 3;
+      }
+      .im-meta { font-size: 12px; color: var(--muted); font-family: var(--mono); margin: 8px 2px 0; }
+      .im-colors { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      .im-swatch {
+        width: 40px; height: 40px; min-height: 40px; padding: 0;
+        border-radius: 50%; border: 2px solid rgba(255,255,255,.25);
+      }
+      .im-swatch.active { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(255,138,61,.35); }
+      .im-color-in {
+        width: 44px; height: 40px; padding: 2px;
+        border-radius: 12px; border: 1px solid var(--border);
+        background: var(--panel-2); cursor: pointer;
+      }
+      .im-text-in {
+        width: 100%; min-height: 52px;
+        border-radius: 14px; border: 1px solid var(--border);
+        background: var(--panel-2); color: var(--text);
+        font-size: 15px; font-weight: 600;
+        padding: 10px 14px; font-family: inherit;
+      }
+
       @media (max-width: 480px) {
         h1 { font-size: 26px; }
         main { padding: 24px 14px 44px; }
@@ -456,6 +529,7 @@
       <nav class="tabbar" role="tablist" aria-label="モード切替">
         <button type="button" class="tab-btn active" id="tabConvert" role="tab" aria-selected="true">動画変換</button>
         <button type="button" class="tab-btn" id="tabEdit" role="tab" aria-selected="false">動画編集</button>
+        <button type="button" class="tab-btn" id="tabImage" role="tab" aria-selected="false">画像編集</button>
       </nav>
 
       <div id="viewConvert">
@@ -597,6 +671,18 @@
 
       <!-- ================= video editor ================= -->
       <div id="viewEdit" class="hidden">
+        <header class="hero">
+          <p class="brand-sub">VIDEO EDITOR</p>
+          <h1>動画編集</h1>
+          <p class="lead">動画をアップロードして、分割・削除・調整・速度変更がブラウザだけでできます。書き出しは <strong>MP4</strong> です。</p>
+          <ol class="steps">
+            <li><span class="n">1</span>Select</li><li class="arr">→</li>
+            <li><span class="n">2</span>Edit</li><li class="arr">→</li>
+            <li><span class="n">3</span>Adjust</li><li class="arr">→</li>
+            <li><span class="n">4</span>Export</li>
+          </ol>
+        </header>
+
         <div class="drop" id="edDrop">
           <div class="dz-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.8L20 19"/><path d="M8.2 16.2L20 5"/></svg>
@@ -816,6 +902,168 @@
 
         <div class="error hidden" id="edErrorBox" role="alert"></div>
       </div><!-- /viewEdit -->
+
+      <!-- ================= image editor ================= -->
+      <div id="viewImage" class="hidden">
+        <header class="hero">
+          <p class="brand-sub">IMAGE EDITOR</p>
+          <h1>画像編集</h1>
+          <p class="lead">画像をアップロードして、トリミング・文字入れ・ぼかし・モザイクができます。保存は <strong>PNG で無劣化</strong> です。</p>
+          <ol class="steps">
+            <li><span class="n">1</span>Select</li><li class="arr">→</li>
+            <li><span class="n">2</span>Crop</li><li class="arr">→</li>
+            <li><span class="n">3</span>Effects</li><li class="arr">→</li>
+            <li><span class="n">4</span>Save</li>
+          </ol>
+        </header>
+
+        <div class="drop" id="imDrop">
+          <div class="dz-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18.5l5.2-5.2a1.8 1.8 0 0 1 2.5 0l3.1 3.1 2-2a1.8 1.8 0 0 1 2.5 0L21 16"/></svg>
+          </div>
+          <p class="big">画像をドロップ</p>
+          <p class="small">PNG / JPG / WEBP / GIF / BMP / HEIC …</p>
+          <label class="btn btn-primary" id="imPickBtn" for="imFileInput">Select <small>画像を選択</small></label>
+          <!-- No accept attribute, same policy as the other tabs:
+               iOS greys out files unreliably when a filter is
+               present, so every file stays selectable and
+               imSelectFile() validates instead. -->
+          <input type="file" id="imFileInput" />
+        </div>
+
+        <section class="panel hidden" id="imPanel">
+          <div class="ed-topbar">
+            <button type="button" id="imUndoBtn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5L4 10l4.5 4.5"/><path d="M4 10h9a7 7 0 0 1 0 14h-3"/></svg>元に戻す</button>
+            <button type="button" id="imFileResetBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9a8.5 8.5 0 1 1-.6 6.5"/><path d="M3.2 3.8v5.4h5.4"/></svg>リセット</button>
+          </div>
+
+          <div class="im-stage" id="imStage">
+            <canvas id="imCanvas" width="300" height="150"></canvas>
+            <div class="im-sel hidden" id="imSelBox">
+              <div class="im-handle" data-dir="nw"></div>
+              <div class="im-handle" data-dir="n"></div>
+              <div class="im-handle" data-dir="ne"></div>
+              <div class="im-handle" data-dir="e"></div>
+              <div class="im-handle" data-dir="se"></div>
+              <div class="im-handle" data-dir="s"></div>
+              <div class="im-handle" data-dir="sw"></div>
+              <div class="im-handle" data-dir="w"></div>
+            </div>
+            <div class="im-text-dot hidden" id="imTextDot"></div>
+            <div class="im-text-prev hidden" id="imTextPrev"></div>
+          </div>
+          <p class="im-meta" id="imMeta"></p>
+
+          <div class="ed-toolbar">
+            <button type="button" class="tool-btn" id="imToolCrop" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5V6a2 2 0 0 0 2 2h9.5"/><path d="M2.5 6H6a2 2 0 0 1 2 2v9.5"/><path d="M18 21.5V18a2 2 0 0 0-2-2H6.5"/><path d="M21.5 18H18a2 2 0 0 1-2-2V6.5"/></svg>
+              トリミング
+            </button>
+            <button type="button" class="tool-btn" id="imToolText" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5V4h14v1.5"/><path d="M12 4v16"/><path d="M9 20h6"/></svg>
+              文字
+            </button>
+            <button type="button" class="tool-btn" id="imToolBlur" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c2.8 3.6 6 7.3 6 10.6a6 6 0 1 1-12 0C6 10.8 9.2 7.1 12 3.5z"/><path d="M9.2 14.2a2.9 2.9 0 0 0 2 3.3" stroke-dasharray="0.5 3.4"/></svg>
+              ぼかし
+            </button>
+            <button type="button" class="tool-btn" id="imToolRegion" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+              モザイク
+            </button>
+          </div>
+
+          <div class="ed-group hidden" id="imPanelCrop">
+            <div class="ed-head"><h3>トリミング</h3></div>
+            <p class="split-empty" style="margin-top:2px">画像の上をドラッグして範囲を選び、隅や辺の丸をドラッグで調整できます。</p>
+            <p class="ed-seg-target" id="imCropInfo" style="margin-top:8px"></p>
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="imCropApply" disabled>切り取る</button>
+              <button type="button" id="imCropClear">選択をクリア</button>
+            </div>
+          </div>
+
+          <div class="ed-group hidden" id="imPanelText">
+            <div class="ed-head"><h3>文字入れ</h3></div>
+            <input type="text" class="im-text-in" id="imTextInput" placeholder="入れる文字" autocomplete="off" />
+            <div class="ed-head" style="margin-top:12px">
+              <h3>サイズ</h3>
+              <span class="val" id="imTextSizeVal">—</span>
+            </div>
+            <input type="range" id="imTextSize" min="2" max="30" step="0.5" value="8" aria-label="文字サイズ" />
+            <div class="ed-head" style="margin-top:6px"><h3>色</h3></div>
+            <div class="im-colors" id="imTextColors">
+              <button type="button" class="im-swatch active" data-color="#ffffff" style="background:#ffffff" aria-label="白"></button>
+              <button type="button" class="im-swatch" data-color="#111111" style="background:#111111" aria-label="黒"></button>
+              <button type="button" class="im-swatch" data-color="#ff5147" style="background:#ff5147" aria-label="赤"></button>
+              <button type="button" class="im-swatch" data-color="#ffd60a" style="background:#ffd60a" aria-label="黄"></button>
+              <button type="button" class="im-swatch" data-color="#3d9bff" style="background:#3d9bff" aria-label="青"></button>
+              <button type="button" class="im-swatch" data-color="#43c06e" style="background:#43c06e" aria-label="緑"></button>
+              <input type="color" class="im-color-in" id="imTextColorIn" value="#ffffff" aria-label="自由な色" />
+            </div>
+            <div class="btn-row">
+              <button type="button" class="chip-btn" id="imTextBold" aria-pressed="false">太字</button>
+              <button type="button" class="btn-primary" id="imTextAdd" disabled>文字を追加</button>
+            </div>
+            <p class="split-empty">画像の上をタップ／ドラッグすると文字の位置が決まります。</p>
+          </div>
+
+          <div class="ed-group hidden" id="imPanelBlur">
+            <div class="ed-head">
+              <h3>全体ぼかし</h3>
+              <span class="val" id="imBlurVal">0</span>
+            </div>
+            <input type="range" id="imBlurRange" min="0" max="30" step="0.5" value="0" aria-label="ぼかしの強さ" />
+            <div class="ed-lab" aria-hidden="true"><span>なし</span><span>強い</span></div>
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="imBlurApply" disabled>ぼかしを適用</button>
+            </div>
+          </div>
+
+          <div class="ed-group hidden" id="imPanelRegion">
+            <div class="ed-head"><h3>選択部分の加工</h3></div>
+            <p class="split-empty" style="margin-top:2px">画像の上をドラッグして範囲を選び、種類を選んで適用します。</p>
+            <div class="xchips" style="margin-top:10px" id="imRegionTypes">
+              <button type="button" class="xchip active" data-rtype="mosaic">モザイク</button>
+              <button type="button" class="xchip" data-rtype="blur">ぼかし</button>
+              <button type="button" class="xchip" data-rtype="black">黒塗り</button>
+              <button type="button" class="xchip" data-rtype="white">白塗り</button>
+            </div>
+            <div id="imRegionSliderWrap">
+              <div class="ed-head" style="margin-top:12px">
+                <h3 id="imRegionSliderLabel">粒の粗さ</h3>
+                <span class="val" id="imRegionVal">14</span>
+              </div>
+              <input type="range" id="imRegionRange" min="4" max="64" step="1" value="14" aria-label="粗さ・強さ" />
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="imRegionApply" disabled>選択部分に適用</button>
+              <button type="button" id="imRegionClear">選択をクリア</button>
+            </div>
+          </div>
+
+          <div style="margin-top:18px" class="btn-row">
+            <button type="button" class="btn-primary" id="imSaveBtn">Save <small>PNGで保存（無劣化）</small></button>
+            <a class="btn" id="imDownloadBtn" href="#" download>Download</a>
+          </div>
+          <p class="plan-detail" id="imSaveNote">PNG で書き出すため、JPEG の画像も再圧縮されずに保存できます。</p>
+        </section>
+
+        <div class="sheet-backdrop hidden" id="imConfirmBackdrop">
+          <div class="sheet" role="alertdialog" aria-modal="true" aria-label="リセット確認">
+            <div class="sheet-head">
+              <h3>最初に戻りますか？</h3>
+            </div>
+            <p class="plan-detail" style="margin:0 0 18px">選択中の画像と編集内容はすべて破棄されます。</p>
+            <div class="btn-row">
+              <button type="button" id="imConfirmCancel">キャンセル</button>
+              <button type="button" class="btn-primary" id="imConfirmOk">リセットする</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="error hidden" id="imErrorBox" role="alert"></div>
+      </div><!-- /viewImage -->
     </main>
 
     <script src="data:application/javascript;base64,IWZ1bmN0aW9uKGUsdCl7Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzJiYib2JqZWN0Ij09dHlwZW9mIG1vZHVsZT9tb2R1bGUuZXhwb3J0cz10KCk6ImZ1bmN0aW9uIj09dHlwZW9mIGRlZmluZSYmZGVmaW5lLmFtZD9kZWZpbmUoW10sdCk6Im9iamVjdCI9PXR5cGVvZiBleHBvcnRzP2V4cG9ydHMuRkZtcGVnV0FTTT10KCk6ZS5GRm1wZWdXQVNNPXQoKX0oc2VsZiwoKCk9PigoKT0+eyJ1c2Ugc3RyaWN0Ijt2YXIgZT17bTp7fSxkOih0LHMpPT57Zm9yKHZhciByIGluIHMpZS5vKHMscikmJiFlLm8odCxyKSYmT2JqZWN0LmRlZmluZVByb3BlcnR5KHQscix7ZW51bWVyYWJsZTohMCxnZXQ6c1tyXX0pfSx1OmU9PmUrIi5mZm1wZWcuanMifTtlLmc9ZnVuY3Rpb24oKXtpZigib2JqZWN0Ij09dHlwZW9mIGdsb2JhbFRoaXMpcmV0dXJuIGdsb2JhbFRoaXM7dHJ5e3JldHVybiB0aGlzfHxuZXcgRnVuY3Rpb24oInJldHVybiB0aGlzIikoKX1jYXRjaChlKXtpZigib2JqZWN0Ij09dHlwZW9mIHdpbmRvdylyZXR1cm4gd2luZG93fX0oKSxlLm89KGUsdCk9Pk9iamVjdC5wcm90b3R5cGUuaGFzT3duUHJvcGVydHkuY2FsbChlLHQpLGUucj1lPT57InVuZGVmaW5lZCIhPXR5cGVvZiBTeW1ib2wmJlN5bWJvbC50b1N0cmluZ1RhZyYmT2JqZWN0LmRlZmluZVByb3BlcnR5KGUsU3ltYm9sLnRvU3RyaW5nVGFnLHt2YWx1ZToiTW9kdWxlIn0pLE9iamVjdC5kZWZpbmVQcm9wZXJ0eShlLCJfX2VzTW9kdWxlIix7dmFsdWU6ITB9KX0sKCgpPT57dmFyIHQ7ZS5nLmltcG9ydFNjcmlwdHMmJih0PWUuZy5sb2NhdGlvbisiIik7dmFyIHM9ZS5nLmRvY3VtZW50O2lmKCF0JiZzJiYocy5jdXJyZW50U2NyaXB0JiYodD1zLmN1cnJlbnRTY3JpcHQuc3JjKSwhdCkpe3ZhciByPXMuZ2V0RWxlbWVudHNCeVRhZ05hbWUoInNjcmlwdCIpO2lmKHIubGVuZ3RoKWZvcih2YXIgYT1yLmxlbmd0aC0xO2E+LTEmJiF0Oyl0PXJbYS0tXS5zcmN9aWYoIXQpdGhyb3cgbmV3IEVycm9yKCJBdXRvbWF0aWMgcHVibGljUGF0aCBpcyBub3Qgc3VwcG9ydGVkIGluIHRoaXMgYnJvd3NlciIpO3Q9dC5yZXBsYWNlKC8jLiokLywiIikucmVwbGFjZSgvXD8uKiQvLCIiKS5yZXBsYWNlKC9cL1teXC9dKyQvLCIvIiksZS5wPXR9KSgpLGUuYj1kb2N1bWVudC5iYXNlVVJJfHxzZWxmLmxvY2F0aW9uLmhyZWY7dmFyIHQscz17fTtlLnIocyksZS5kKHMse0ZGRlNUeXBlOigpPT5uLEZGbXBlZzooKT0+aX0pLGZ1bmN0aW9uKGUpe2UuTE9BRD0iTE9BRCIsZS5FWEVDPSJFWEVDIixlLkZGUFJPQkU9IkZGUFJPQkUiLGUuV1JJVEVfRklMRT0iV1JJVEVfRklMRSIsZS5SRUFEX0ZJTEU9IlJFQURfRklMRSIsZS5ERUxFVEVfRklMRT0iREVMRVRFX0ZJTEUiLGUuUkVOQU1FPSJSRU5BTUUiLGUuQ1JFQVRFX0RJUj0iQ1JFQVRFX0RJUiIsZS5MSVNUX0RJUj0iTElTVF9ESVIiLGUuREVMRVRFX0RJUj0iREVMRVRFX0RJUiIsZS5FUlJPUj0iRVJST1IiLGUuRE9XTkxPQUQ9IkRPV05MT0FEIixlLlBST0dSRVNTPSJQUk9HUkVTUyIsZS5MT0c9IkxPRyIsZS5NT1VOVD0iTU9VTlQiLGUuVU5NT1VOVD0iVU5NT1VOVCJ9KHR8fCh0PXt9KSk7Y29uc3Qgcj0oKCk9PntsZXQgZT0wO3JldHVybigpPT5lKyt9KSgpLGE9KG5ldyBFcnJvcigidW5rbm93biBtZXNzYWdlIHR5cGUiKSxuZXcgRXJyb3IoImZmbXBlZyBpcyBub3QgbG9hZGVkLCBjYWxsIGBhd2FpdCBmZm1wZWcubG9hZCgpYCBmaXJzdCIpKSxvPW5ldyBFcnJvcigiY2FsbGVkIEZGbXBlZy50ZXJtaW5hdGUoKSIpO25ldyBFcnJvcigiZmFpbGVkIHRvIGltcG9ydCBmZm1wZWctY29yZS5qcyIpO2NsYXNzIGl7I2U9bnVsbDsjdD17fTsjcz17fTsjcj1bXTsjYT1bXTtsb2FkZWQ9ITE7I289KCk9Pnt0aGlzLiNlJiYodGhpcy4jZS5vbm1lc3NhZ2U9KHtkYXRhOntpZDplLHR5cGU6cyxkYXRhOnJ9fSk9Pntzd2l0Y2gocyl7Y2FzZSB0LkxPQUQ6dGhpcy5sb2FkZWQ9ITAsdGhpcy4jdFtlXShyKTticmVhaztjYXNlIHQuTU9VTlQ6Y2FzZSB0LlVOTU9VTlQ6Y2FzZSB0LkVYRUM6Y2FzZSB0LkZGUFJPQkU6Y2FzZSB0LldSSVRFX0ZJTEU6Y2FzZSB0LlJFQURfRklMRTpjYXNlIHQuREVMRVRFX0ZJTEU6Y2FzZSB0LlJFTkFNRTpjYXNlIHQuQ1JFQVRFX0RJUjpjYXNlIHQuTElTVF9ESVI6Y2FzZSB0LkRFTEVURV9ESVI6dGhpcy4jdFtlXShyKTticmVhaztjYXNlIHQuTE9HOnRoaXMuI3IuZm9yRWFjaCgoZT0+ZShyKSkpO2JyZWFrO2Nhc2UgdC5QUk9HUkVTUzp0aGlzLiNhLmZvckVhY2goKGU9PmUocikpKTticmVhaztjYXNlIHQuRVJST1I6dGhpcy4jc1tlXShyKX1kZWxldGUgdGhpcy4jdFtlXSxkZWxldGUgdGhpcy4jc1tlXX0pfTsjaT0oe3R5cGU6ZSxkYXRhOnR9LHM9W10sbyk9PnRoaXMuI2U/bmV3IFByb21pc2UoKChhLGkpPT57Y29uc3Qgbj1yKCk7dGhpcy4jZSYmdGhpcy4jZS5wb3N0TWVzc2FnZSh7aWQ6bix0eXBlOmUsZGF0YTp0fSxzKSx0aGlzLiN0W25dPWEsdGhpcy4jc1tuXT1pLG8/LmFkZEV2ZW50TGlzdGVuZXIoImFib3J0IiwoKCk9PntpKG5ldyBET01FeGNlcHRpb24oYE1lc3NhZ2UgIyAke259IHdhcyBhYm9ydGVkYCwiQWJvcnRFcnJvciIpKX0pLHtvbmNlOiEwfSl9KSk6UHJvbWlzZS5yZWplY3QoYSk7b24oZSx0KXsibG9nIj09PWU/dGhpcy4jci5wdXNoKHQpOiJwcm9ncmVzcyI9PT1lJiZ0aGlzLiNhLnB1c2godCl9b2ZmKGUsdCl7ImxvZyI9PT1lP3RoaXMuI3I9dGhpcy4jci5maWx0ZXIoKGU9PmUhPT10KSk6InByb2dyZXNzIj09PWUmJih0aGlzLiNhPXRoaXMuI2EuZmlsdGVyKChlPT5lIT09dCkpKX1sb2FkPSh7Y2xhc3NXb3JrZXJVUkw6cywuLi5yfT17fSx7c2lnbmFsOmF9PXt9KT0+KHRoaXMuI2V8fCh0aGlzLiNlPXM/bmV3IFdvcmtlcihuZXcgVVJMKHMsImZpbGU6Ly8vVXNlcnMvZm9jdXMvUHJvamVjdHMvZmZtcGVnLndhc20vcGFja2FnZXMvZmZtcGVnL2Rpc3QvZXNtL2NsYXNzZXMuanMiKSx7dHlwZToibW9kdWxlIn0pOm5ldyBXb3JrZXIobmV3IFVSTChlLnArZS51KDgxNCksZS5iKSx7dHlwZTp2b2lkIDB9KSx0aGlzLiNvKCkpLHRoaXMuI2koe3R5cGU6dC5MT0FELGRhdGE6cn0sdm9pZCAwLGEpKTtleGVjPShlLHM9LTEse3NpZ25hbDpyfT17fSk9PnRoaXMuI2koe3R5cGU6dC5FWEVDLGRhdGE6e2FyZ3M6ZSx0aW1lb3V0OnN9fSx2b2lkIDAscik7ZmZwcm9iZT0oZSxzPS0xLHtzaWduYWw6cn09e30pPT50aGlzLiNpKHt0eXBlOnQuRkZQUk9CRSxkYXRhOnthcmdzOmUsdGltZW91dDpzfX0sdm9pZCAwLHIpO3Rlcm1pbmF0ZT0oKT0+e2NvbnN0IGU9T2JqZWN0LmtleXModGhpcy4jcyk7Zm9yKGNvbnN0IHQgb2YgZSl0aGlzLiNzW3RdKG8pLGRlbGV0ZSB0aGlzLiNzW3RdLGRlbGV0ZSB0aGlzLiN0W3RdO3RoaXMuI2UmJih0aGlzLiNlLnRlcm1pbmF0ZSgpLHRoaXMuI2U9bnVsbCx0aGlzLmxvYWRlZD0hMSl9O3dyaXRlRmlsZT0oZSxzLHtzaWduYWw6cn09e30pPT57Y29uc3QgYT1bXTtyZXR1cm4gcyBpbnN0YW5jZW9mIFVpbnQ4QXJyYXkmJmEucHVzaChzLmJ1ZmZlciksdGhpcy4jaSh7dHlwZTp0LldSSVRFX0ZJTEUsZGF0YTp7cGF0aDplLGRhdGE6c319LGEscil9O21vdW50PShlLHMscik9PnRoaXMuI2koe3R5cGU6dC5NT1VOVCxkYXRhOntmc1R5cGU6ZSxvcHRpb25zOnMsbW91bnRQb2ludDpyfX0sW10pO3VubW91bnQ9ZT0+dGhpcy4jaSh7dHlwZTp0LlVOTU9VTlQsZGF0YTp7bW91bnRQb2ludDplfX0sW10pO3JlYWRGaWxlPShlLHM9ImJpbmFyeSIse3NpZ25hbDpyfT17fSk9PnRoaXMuI2koe3R5cGU6dC5SRUFEX0ZJTEUsZGF0YTp7cGF0aDplLGVuY29kaW5nOnN9fSx2b2lkIDAscik7ZGVsZXRlRmlsZT0oZSx7c2lnbmFsOnN9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LkRFTEVURV9GSUxFLGRhdGE6e3BhdGg6ZX19LHZvaWQgMCxzKTtyZW5hbWU9KGUscyx7c2lnbmFsOnJ9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LlJFTkFNRSxkYXRhOntvbGRQYXRoOmUsbmV3UGF0aDpzfX0sdm9pZCAwLHIpO2NyZWF0ZURpcj0oZSx7c2lnbmFsOnN9PXt9KT0+dGhpcy4jaSh7dHlwZTp0LkNSRUFURV9ESVIsZGF0YTp7cGF0aDplfX0sdm9pZCAwLHMpO2xpc3REaXI9KGUse3NpZ25hbDpzfT17fSk9PnRoaXMuI2koe3R5cGU6dC5MSVNUX0RJUixkYXRhOntwYXRoOmV9fSx2b2lkIDAscyk7ZGVsZXRlRGlyPShlLHtzaWduYWw6c309e30pPT50aGlzLiNpKHt0eXBlOnQuREVMRVRFX0RJUixkYXRhOntwYXRoOmV9fSx2b2lkIDAscyl9dmFyIG47cmV0dXJuIGZ1bmN0aW9uKGUpe2UuTUVNRlM9Ik1FTUZTIixlLk5PREVGUz0iTk9ERUZTIixlLk5PREVSQVdGUz0iTk9ERVJBV0ZTIixlLklEQkZTPSJJREJGUyIsZS5XT1JLRVJGUz0iV09SS0VSRlMiLGUuUFJPWFlGUz0iUFJPWFlGUyJ9KG58fChuPXt9KSksc30pKCkpKTsKLy8jIHNvdXJjZU1hcHBpbmdVUkw9ZmZtcGVnLmpzLm1hcA=="></script>
@@ -4063,21 +4311,24 @@
            is ever loaded.
            ============================================================ */
 
-        var tabConvert = $('tabConvert'), tabEdit = $('tabEdit');
-        var viewConvert = $('viewConvert'), viewEdit = $('viewEdit');
-        function showTab(edit) {
-          viewConvert.classList.toggle('hidden', edit);
-          viewEdit.classList.toggle('hidden', !edit);
-          tabConvert.classList.toggle('active', !edit);
-          tabEdit.classList.toggle('active', edit);
-          tabConvert.setAttribute('aria-selected', edit ? 'false' : 'true');
-          tabEdit.setAttribute('aria-selected', edit ? 'true' : 'false');
-          if (edit && edVideo && !edVideo.paused) { /* keep playing */ }
-          if (!edit && edVideo) { try { edVideo.pause(); } catch (e) {} }
+        var tabConvert = $('tabConvert'), tabEdit = $('tabEdit'), tabImage = $('tabImage');
+        var viewConvert = $('viewConvert'), viewEdit = $('viewEdit'), viewImage = $('viewImage');
+        function showTab(name) {
+          viewConvert.classList.toggle('hidden', name !== 'convert');
+          viewEdit.classList.toggle('hidden', name !== 'edit');
+          viewImage.classList.toggle('hidden', name !== 'image');
+          tabConvert.classList.toggle('active', name === 'convert');
+          tabEdit.classList.toggle('active', name === 'edit');
+          tabImage.classList.toggle('active', name === 'image');
+          tabConvert.setAttribute('aria-selected', name === 'convert' ? 'true' : 'false');
+          tabEdit.setAttribute('aria-selected', name === 'edit' ? 'true' : 'false');
+          tabImage.setAttribute('aria-selected', name === 'image' ? 'true' : 'false');
+          if (name !== 'edit' && edVideo) { try { edVideo.pause(); } catch (e) {} }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
-        tabConvert.addEventListener('click', function () { showTab(false); });
-        tabEdit.addEventListener('click', function () { showTab(true); });
+        tabConvert.addEventListener('click', function () { showTab('convert'); });
+        tabEdit.addEventListener('click', function () { showTab('edit'); });
+        tabImage.addEventListener('click', function () { showTab('image'); });
 
         var edDrop = $('edDrop'), edFileInput = $('edFileInput');
         var edPanel = $('edPanel'), edVideo = $('edVideo'), edPreviewError = $('edPreviewError');
@@ -5481,6 +5732,543 @@
         $('edConfirmOk').addEventListener('click', function () {
           edConfirmBackdrop.classList.add('hidden');
           edResetToDrop();
+        });
+
+        /* ============================================================
+           Image editor tab
+           Pure Canvas 2D — no external library, no FFmpeg, nothing
+           leaves the browser. The canvas always holds the image at
+           its ORIGINAL pixel size; CSS only scales the display.
+           Every bake operation first pushes a snapshot onto a
+           bounded undo stack. Saving is always PNG, so a JPEG
+           source is never re-compressed.
+           ============================================================ */
+
+        var imDrop = $('imDrop'), imFileInput = $('imFileInput');
+        var imPanel = $('imPanel'), imStage = $('imStage'), imCanvas = $('imCanvas');
+        var imCtx = imCanvas.getContext('2d');
+        var imSelBox = $('imSelBox'), imTextDot = $('imTextDot'), imTextPrev = $('imTextPrev');
+        var imMeta = $('imMeta'), imErrorBox = $('imErrorBox');
+        var imUndoBtn = $('imUndoBtn');
+        var IM_OK_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'heic', 'heif', 'avif', 'tif', 'tiff'];
+
+        var imFile = null, imOutName = 'image_edit.png';
+        var imTool = 'crop';            // 'crop' | 'text' | 'blur' | 'region'
+        var imSel = null;               // {x,y,w,h} in canvas pixels, or null
+        var imUndoStack = [];           // cloned canvases, newest last
+        var IM_UNDO_MAX = 10;
+        var imDrag = null;              // active pointer drag state
+        var imTextPos = null;           // {x,y} baseline point, canvas px
+        var imTextColor = '#ffffff';
+        var imRegionType = 'mosaic';
+        var imSaveBlob = null, imSaveURL = null, imSaveDirty = true;
+        // CanvasRenderingContext2D.filter is missing on older
+        // Safari; blur then falls back to a downscale/upscale pass.
+        var imFilterOK = (function () {
+          try {
+            var c = document.createElement('canvas').getContext('2d');
+            c.filter = 'blur(2px)';
+            return !!c.filter && c.filter !== 'none';
+          } catch (e) { return false; }
+        })();
+
+        function showImError(msg) { imErrorBox.textContent = msg; imErrorBox.classList.remove('hidden'); }
+        function hideImError() { imErrorBox.classList.add('hidden'); imErrorBox.textContent = ''; }
+        function imScale() {
+          var w = imCanvas.clientWidth;
+          return w > 0 ? imCanvas.width / w : 1;
+        }
+        function imFont(px) {
+          return px + 'px "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif';
+        }
+
+        /* ---- undo ---- */
+        function imPushUndo() {
+          var c = document.createElement('canvas');
+          c.width = imCanvas.width; c.height = imCanvas.height;
+          c.getContext('2d').drawImage(imCanvas, 0, 0);
+          imUndoStack.push(c);
+          while (imUndoStack.length > IM_UNDO_MAX) imUndoStack.shift();
+          imUndoBtn.disabled = false;
+        }
+        imUndoBtn.addEventListener('click', function () {
+          var c = imUndoStack.pop();
+          if (!c) return;
+          imCanvas.width = c.width; imCanvas.height = c.height;
+          imCtx.drawImage(c, 0, 0);
+          imUndoBtn.disabled = imUndoStack.length === 0;
+          imSel = null;
+          imAfterEdit(false);
+        });
+
+        function imAfterEdit(keepFilterPreview) {
+          if (!keepFilterPreview) { imCanvas.style.filter = ''; }
+          imSaveDirty = true;
+          imMeta.textContent = (imFile ? imFile.name + ' · ' : '') + imCanvas.width + ' × ' + imCanvas.height + ' px · PNGで保存';
+          imRenderSel();
+          imRenderTextPrev();
+        }
+
+        /* ---- file loading ---- */
+        function imDrawLoaded(source, sw, sh) {
+          imCanvas.width = sw; imCanvas.height = sh;
+          imCtx.drawImage(source, 0, 0, sw, sh);
+          imUndoStack = [];
+          imUndoBtn.disabled = true;
+          imSel = null;
+          imTextPos = { x: Math.round(sw * 0.06), y: Math.round(sh * 0.92) };
+          $('imBlurRange').value = '0';
+          $('imBlurVal').textContent = '0';
+          $('imBlurApply').disabled = true;
+          imAfterEdit(false);
+        }
+        function imSelectFile(file) {
+          if (!file) return;
+          hideImError();
+          var ext = extOf(file.name);
+          var isImage = (file.type && file.type.indexOf('image/') === 0) || IM_OK_EXT.indexOf(ext) !== -1;
+          if (!isImage) {
+            showImError('対応していない形式です: ' + file.name + '\n対応形式: .png / .jpg / .webp / .gif / .bmp / .heic など');
+            return;
+          }
+          imFile = file;
+          imOutName = file.name.replace(/\.[^.]+$/, '') + '_edit.png';
+          var url = URL.createObjectURL(file);
+          function fail() {
+            URL.revokeObjectURL(url);
+            showImError('画像を読み込めませんでした: ' + file.name);
+          }
+          function done(source, sw, sh) {
+            URL.revokeObjectURL(url);
+            if (!sw || !sh) { fail(); return; }
+            imDrawLoaded(source, sw, sh);
+            imDrop.classList.add('hidden');
+            imPanel.classList.remove('hidden');
+            imPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          if (window.createImageBitmap) {
+            createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bmp) {
+              done(bmp, bmp.width, bmp.height);
+              if (bmp.close) bmp.close();
+            }, function () {
+              var img = new Image();
+              img.onload = function () { done(img, img.naturalWidth, img.naturalHeight); };
+              img.onerror = fail;
+              img.src = url;
+            });
+          } else {
+            var img2 = new Image();
+            img2.onload = function () { done(img2, img2.naturalWidth, img2.naturalHeight); };
+            img2.onerror = fail;
+            img2.src = url;
+          }
+        }
+        imDrop.addEventListener('click', function (e) {
+          if (e.target === imDrop || e.target.classList.contains('big') || e.target.classList.contains('small')) imFileInput.click();
+        });
+        imFileInput.addEventListener('change', function () {
+          if (imFileInput.files && imFileInput.files[0]) imSelectFile(imFileInput.files[0]);
+          imFileInput.value = '';
+        });
+        ['dragenter', 'dragover'].forEach(function (ev) {
+          imDrop.addEventListener(ev, function (e) { e.preventDefault(); imDrop.classList.add('dragging'); });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+          imDrop.addEventListener(ev, function (e) { e.preventDefault(); imDrop.classList.remove('dragging'); });
+        });
+        imDrop.addEventListener('drop', function (e) {
+          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) imSelectFile(f);
+        });
+
+        /* ---- tools ---- */
+        var imToolBtns = { crop: $('imToolCrop'), text: $('imToolText'), blur: $('imToolBlur'), region: $('imToolRegion') };
+        var imToolPanels = { crop: $('imPanelCrop'), text: $('imPanelText'), blur: $('imPanelBlur'), region: $('imPanelRegion') };
+        function imSetTool(name) {
+          imTool = name;
+          Object.keys(imToolBtns).forEach(function (k) {
+            var on = k === name;
+            imToolBtns[k].classList.toggle('active', on);
+            imToolBtns[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+            imToolPanels[k].classList.toggle('hidden', !on);
+          });
+          imRenderSel();
+          imRenderTextPrev();
+        }
+        Object.keys(imToolBtns).forEach(function (k) {
+          imToolBtns[k].addEventListener('click', function () { imSetTool(k); });
+        });
+        imSetTool('crop');
+
+        /* ---- selection overlay ---- */
+        function imRenderSel() {
+          var show = imSel && (imTool === 'crop' || imTool === 'region');
+          imSelBox.classList.toggle('hidden', !show);
+          if (show) {
+            var W = imCanvas.width, H = imCanvas.height;
+            imSelBox.style.left = (imSel.x / W * 100) + '%';
+            imSelBox.style.top = (imSel.y / H * 100) + '%';
+            imSelBox.style.width = (imSel.w / W * 100) + '%';
+            imSelBox.style.height = (imSel.h / H * 100) + '%';
+          }
+          var has = !!imSel;
+          $('imCropApply').disabled = !has;
+          $('imRegionApply').disabled = !has;
+          $('imCropInfo').textContent = has
+            ? '選択中: ' + Math.round(imSel.w) + ' × ' + Math.round(imSel.h) + ' px'
+            : '未選択';
+        }
+        function imClampSel() {
+          if (!imSel) return;
+          var W = imCanvas.width, H = imCanvas.height;
+          imSel.x = Math.min(Math.max(imSel.x, 0), W);
+          imSel.y = Math.min(Math.max(imSel.y, 0), H);
+          imSel.w = Math.min(Math.max(imSel.w, 0), W - imSel.x);
+          imSel.h = Math.min(Math.max(imSel.h, 0), H - imSel.y);
+        }
+
+        /* ---- pointer interaction on the stage ---- */
+        function imEventPos(e) {
+          var r = imCanvas.getBoundingClientRect();
+          var sx = imCanvas.width / r.width, sy = imCanvas.height / r.height;
+          return {
+            x: Math.min(Math.max((e.clientX - r.left) * sx, 0), imCanvas.width),
+            y: Math.min(Math.max((e.clientY - r.top) * sy, 0), imCanvas.height)
+          };
+        }
+        imStage.addEventListener('pointerdown', function (e) {
+          if (!imFile) return;
+          var p = imEventPos(e);
+          if (imTool === 'text') {
+            imTextPos = { x: p.x, y: p.y };
+            imDrag = { kind: 'text' };
+          } else if (imTool === 'crop' || imTool === 'region') {
+            var t = e.target;
+            if (t && t.classList && t.classList.contains('im-handle') && imSel) {
+              imDrag = { kind: 'resize', dir: t.getAttribute('data-dir'), start: { x: imSel.x, y: imSel.y, w: imSel.w, h: imSel.h }, pt: p };
+            } else if (t === imSelBox && imSel) {
+              imDrag = { kind: 'move', start: { x: imSel.x, y: imSel.y, w: imSel.w, h: imSel.h }, pt: p };
+            } else {
+              imSel = { x: p.x, y: p.y, w: 0, h: 0 };
+              imDrag = { kind: 'new', pt: p };
+            }
+          } else {
+            return; // blur tool: no stage interaction
+          }
+          try { imStage.setPointerCapture(e.pointerId); } catch (err) {}
+          e.preventDefault();
+          imRenderSel();
+          imRenderTextPrev();
+        });
+        imStage.addEventListener('pointermove', function (e) {
+          if (!imDrag) return;
+          var p = imEventPos(e);
+          if (imDrag.kind === 'text') {
+            imTextPos = { x: p.x, y: p.y };
+          } else if (imDrag.kind === 'new') {
+            var a = imDrag.pt;
+            imSel = {
+              x: Math.min(a.x, p.x), y: Math.min(a.y, p.y),
+              w: Math.abs(p.x - a.x), h: Math.abs(p.y - a.y)
+            };
+          } else if (imDrag.kind === 'move') {
+            var s0 = imDrag.start;
+            imSel = {
+              x: Math.min(Math.max(s0.x + (p.x - imDrag.pt.x), 0), imCanvas.width - s0.w),
+              y: Math.min(Math.max(s0.y + (p.y - imDrag.pt.y), 0), imCanvas.height - s0.h),
+              w: s0.w, h: s0.h
+            };
+          } else if (imDrag.kind === 'resize') {
+            var s1 = imDrag.start, d = imDrag.dir;
+            var x1 = s1.x, y1 = s1.y, x2 = s1.x + s1.w, y2 = s1.y + s1.h;
+            if (d.indexOf('w') !== -1) x1 = Math.min(p.x, x2 - 4);
+            if (d.indexOf('e') !== -1) x2 = Math.max(p.x, x1 + 4);
+            if (d.indexOf('n') !== -1) y1 = Math.min(p.y, y2 - 4);
+            if (d.indexOf('s') !== -1) y2 = Math.max(p.y, y1 + 4);
+            imSel = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+            imClampSel();
+          }
+          imRenderSel();
+          imRenderTextPrev();
+        });
+        function imEndDrag() {
+          if (imDrag && imDrag.kind === 'new' && imSel && (imSel.w < 4 || imSel.h < 4)) imSel = null;
+          imDrag = null;
+          imRenderSel();
+        }
+        imStage.addEventListener('pointerup', imEndDrag);
+        imStage.addEventListener('pointercancel', imEndDrag);
+
+        /* ---- crop ---- */
+        $('imCropApply').addEventListener('click', function () {
+          if (!imSel) return;
+          var x = Math.round(imSel.x), y = Math.round(imSel.y);
+          var w = Math.max(1, Math.round(imSel.w)), h = Math.max(1, Math.round(imSel.h));
+          imPushUndo();
+          var tmp = document.createElement('canvas');
+          tmp.width = w; tmp.height = h;
+          tmp.getContext('2d').drawImage(imCanvas, x, y, w, h, 0, 0, w, h);
+          imCanvas.width = w; imCanvas.height = h;
+          imCtx.drawImage(tmp, 0, 0);
+          imSel = null;
+          if (imTextPos) {
+            imTextPos.x = Math.min(imTextPos.x, w);
+            imTextPos.y = Math.min(imTextPos.y, h);
+          }
+          imAfterEdit(false);
+        });
+        $('imCropClear').addEventListener('click', function () { imSel = null; imRenderSel(); });
+        $('imRegionClear').addEventListener('click', function () { imSel = null; imRenderSel(); });
+
+        /* ---- text ---- */
+        var imTextInput = $('imTextInput'), imTextSize = $('imTextSize'), imTextSizeVal = $('imTextSizeVal');
+        var imTextBoldBtn = $('imTextBold'), imTextAddBtn = $('imTextAdd');
+        function imTextPx() { return Math.max(4, Math.round(imCanvas.width * parseFloat(imTextSize.value) / 100)); }
+        function imRenderTextPrev() {
+          var show = imTool === 'text' && imFile && imTextPos;
+          var txt = imTextInput.value;
+          imTextDot.classList.toggle('hidden', !show);
+          imTextPrev.classList.toggle('hidden', !show || !txt);
+          if (show && imTextPos) {
+            var W = imCanvas.width, H = imCanvas.height;
+            imTextDot.style.left = (imTextPos.x / W * 100) + '%';
+            imTextDot.style.top = (imTextPos.y / H * 100) + '%';
+            imTextPrev.style.left = (imTextPos.x / W * 100) + '%';
+            imTextPrev.style.top = (imTextPos.y / H * 100) + '%';
+            imTextPrev.style.fontSize = (imTextPx() / imScale()) + 'px';
+            imTextPrev.style.color = imTextColor;
+            imTextPrev.style.fontWeight = imTextBoldBtn.getAttribute('aria-pressed') === 'true' ? '700' : '400';
+            imTextPrev.textContent = txt;
+          }
+          imTextSizeVal.textContent = imFile ? imTextPx() + ' px' : '—';
+          imTextAddBtn.disabled = !txt || !imFile;
+        }
+        imTextInput.addEventListener('input', imRenderTextPrev);
+        imTextSize.addEventListener('input', imRenderTextPrev);
+        imTextBoldBtn.addEventListener('click', function () {
+          var on = imTextBoldBtn.getAttribute('aria-pressed') === 'true';
+          imTextBoldBtn.setAttribute('aria-pressed', on ? 'false' : 'true');
+          imRenderTextPrev();
+        });
+        document.querySelectorAll('#imTextColors .im-swatch').forEach(function (b) {
+          b.addEventListener('click', function () {
+            imTextColor = b.getAttribute('data-color');
+            $('imTextColorIn').value = imTextColor;
+            document.querySelectorAll('#imTextColors .im-swatch').forEach(function (x) { x.classList.toggle('active', x === b); });
+            imRenderTextPrev();
+          });
+        });
+        $('imTextColorIn').addEventListener('input', function () {
+          imTextColor = this.value;
+          document.querySelectorAll('#imTextColors .im-swatch').forEach(function (x) { x.classList.remove('active'); });
+          imRenderTextPrev();
+        });
+        imTextAddBtn.addEventListener('click', function () {
+          var txt = imTextInput.value;
+          if (!txt || !imTextPos || !imFile) return;
+          imPushUndo();
+          var bold = imTextBoldBtn.getAttribute('aria-pressed') === 'true';
+          imCtx.font = (bold ? '700 ' : '400 ') + imFont(imTextPx());
+          imCtx.fillStyle = imTextColor;
+          imCtx.textBaseline = 'alphabetic';
+          imCtx.fillText(txt, imTextPos.x, imTextPos.y);
+          imAfterEdit(false);
+        });
+
+        /* ---- blur helpers ---- */
+        // Returns a blurred copy of the current canvas. Uses
+        // ctx.filter where available; otherwise approximates the
+        // blur by shrinking and re-enlarging with smoothing.
+        function imBlurredCopy(radiusCanvasPx) {
+          var tmp = document.createElement('canvas');
+          tmp.width = imCanvas.width; tmp.height = imCanvas.height;
+          var tctx = tmp.getContext('2d');
+          if (imFilterOK) {
+            tctx.filter = 'blur(' + radiusCanvasPx + 'px)';
+            tctx.drawImage(imCanvas, 0, 0);
+            tctx.filter = 'none';
+          } else {
+            var f = Math.max(0.02, 1 / (1 + radiusCanvasPx / 6));
+            var small = document.createElement('canvas');
+            small.width = Math.max(1, Math.round(tmp.width * f));
+            small.height = Math.max(1, Math.round(tmp.height * f));
+            var sctx = small.getContext('2d');
+            sctx.drawImage(imCanvas, 0, 0, small.width, small.height);
+            tctx.imageSmoothingEnabled = true;
+            tctx.drawImage(small, 0, 0, tmp.width, tmp.height);
+            tctx.drawImage(small, 0, 0, tmp.width, tmp.height);
+          }
+          return tmp;
+        }
+
+        /* ---- whole-image blur (CSS-filter live preview, bake on apply) ---- */
+        var imBlurRange = $('imBlurRange'), imBlurVal = $('imBlurVal'), imBlurApply = $('imBlurApply');
+        imBlurRange.addEventListener('input', function () {
+          var v = parseFloat(imBlurRange.value);
+          imBlurVal.textContent = String(v);
+          imCanvas.style.filter = v > 0 ? 'blur(' + v + 'px)' : '';
+          imBlurApply.disabled = !(v > 0 && imFile);
+        });
+        imBlurApply.addEventListener('click', function () {
+          var v = parseFloat(imBlurRange.value);
+          if (!(v > 0) || !imFile) return;
+          imPushUndo();
+          var blurred = imBlurredCopy(v * imScale());
+          imCtx.drawImage(blurred, 0, 0);
+          imBlurRange.value = '0';
+          imBlurVal.textContent = '0';
+          imBlurApply.disabled = true;
+          imAfterEdit(false);
+        });
+
+        /* ---- region effects: mosaic / blur / black / white ---- */
+        var imRegionRange = $('imRegionRange'), imRegionVal = $('imRegionVal');
+        var imRegionLabel = $('imRegionSliderLabel'), imRegionSliderWrap = $('imRegionSliderWrap');
+        var IM_REGION_CONF = {
+          mosaic: { label: '粒の粗さ', min: 4, max: 64, val: 14 },
+          blur: { label: 'ぼかしの強さ', min: 2, max: 30, val: 10 },
+          black: null,
+          white: null
+        };
+        function imSyncRegionConf() {
+          var conf = IM_REGION_CONF[imRegionType];
+          imRegionSliderWrap.classList.toggle('hidden', !conf);
+          if (conf) {
+            imRegionLabel.textContent = conf.label;
+            imRegionRange.min = String(conf.min);
+            imRegionRange.max = String(conf.max);
+            imRegionRange.value = String(conf.val);
+            imRegionVal.textContent = String(conf.val);
+          }
+        }
+        document.querySelectorAll('#imRegionTypes .xchip').forEach(function (b) {
+          b.addEventListener('click', function () {
+            imRegionType = b.getAttribute('data-rtype');
+            document.querySelectorAll('#imRegionTypes .xchip').forEach(function (x) { x.classList.toggle('active', x === b); });
+            imSyncRegionConf();
+          });
+        });
+        imRegionRange.addEventListener('input', function () { imRegionVal.textContent = imRegionRange.value; });
+        imSyncRegionConf();
+        $('imRegionApply').addEventListener('click', function () {
+          if (!imSel || !imFile) return;
+          var x = Math.round(imSel.x), y = Math.round(imSel.y);
+          var w = Math.max(1, Math.round(imSel.w)), h = Math.max(1, Math.round(imSel.h));
+          var v = parseFloat(imRegionRange.value);
+          imPushUndo();
+          if (imRegionType === 'black' || imRegionType === 'white') {
+            imCtx.fillStyle = imRegionType === 'black' ? '#000' : '#fff';
+            imCtx.fillRect(x, y, w, h);
+          } else if (imRegionType === 'mosaic') {
+            var block = Math.max(2, v * imScale());
+            var cols = Math.max(1, Math.round(w / block)), rows = Math.max(1, Math.round(h / block));
+            var small = document.createElement('canvas');
+            small.width = cols; small.height = rows;
+            small.getContext('2d').drawImage(imCanvas, x, y, w, h, 0, 0, cols, rows);
+            imCtx.save();
+            imCtx.imageSmoothingEnabled = false;
+            imCtx.drawImage(small, 0, 0, cols, rows, x, y, w, h);
+            imCtx.restore();
+          } else if (imRegionType === 'blur') {
+            var blurred = imBlurredCopy(v * imScale());
+            imCtx.save();
+            imCtx.beginPath();
+            imCtx.rect(x, y, w, h);
+            imCtx.clip();
+            imCtx.drawImage(blurred, 0, 0);
+            imCtx.restore();
+          }
+          imAfterEdit(false);
+        });
+
+        /* ---- save (always PNG = lossless) ---- */
+        var imSaveBtn = $('imSaveBtn'), imDownloadBtn = $('imDownloadBtn');
+        function imPrepareSave() {
+          return new Promise(function (resolve, reject) {
+            if (imSaveBlob && !imSaveDirty) { resolve(imSaveBlob); return; }
+            function got(blob) {
+              if (!blob) { reject(new Error('encode')); return; }
+              imSaveBlob = blob;
+              imSaveDirty = false;
+              if (imSaveURL) URL.revokeObjectURL(imSaveURL);
+              imSaveURL = URL.createObjectURL(blob);
+              imDownloadBtn.href = imSaveURL;
+              imDownloadBtn.setAttribute('download', imOutName);
+              resolve(blob);
+            }
+            if (imCanvas.toBlob) imCanvas.toBlob(got, 'image/png');
+            else {
+              try {
+                var bin = atob(imCanvas.toDataURL('image/png').split(',')[1]);
+                var arr = new Uint8Array(bin.length);
+                for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                got(new Blob([arr], { type: 'image/png' }));
+              } catch (e) { reject(e); }
+            }
+          });
+        }
+        function imShareImage(blob) {
+          var file = null;
+          try { file = new File([blob], imOutName, { type: 'image/png' }); } catch (e) { file = null; }
+          if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: imOutName }).catch(function (err) {
+              if (err && err.name !== 'AbortError') {
+                showImError('共有に失敗しました（編集は完了しています）。Download から保存してください。\n' + (err && err.message ? err.message : err));
+              }
+            });
+          } else {
+            imDownloadBtn.click();
+          }
+        }
+        imSaveBtn.addEventListener('click', function () {
+          if (!imFile) return;
+          hideImError();
+          imPrepareSave().then(imShareImage, function () {
+            showImError('PNG への書き出しに失敗しました');
+          });
+        });
+        imDownloadBtn.addEventListener('click', function (e) {
+          if (!imFile) { e.preventDefault(); return; }
+          if (imSaveDirty || !imSaveBlob) {
+            e.preventDefault();
+            imPrepareSave().then(function () { imDownloadBtn.click(); }, function () {
+              showImError('PNG への書き出しに失敗しました');
+            });
+          }
+        });
+
+        /* ---- full reset back to the drop screen ---- */
+        function imResetToDrop() {
+          imFile = null;
+          imSel = null;
+          imDrag = null;
+          imUndoStack = [];
+          imUndoBtn.disabled = true;
+          imTextPos = null;
+          imTextInput.value = '';
+          imBlurRange.value = '0';
+          imBlurVal.textContent = '0';
+          imCanvas.style.filter = '';
+          imCanvas.width = 300; imCanvas.height = 150;
+          imSaveBlob = null; imSaveDirty = true;
+          if (imSaveURL) { URL.revokeObjectURL(imSaveURL); imSaveURL = null; }
+          imDownloadBtn.removeAttribute('href');
+          imPanel.classList.add('hidden');
+          imDrop.classList.remove('hidden');
+          hideImError();
+          imRenderTextPrev();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        var imConfirmBackdrop = $('imConfirmBackdrop');
+        $('imFileResetBtn').addEventListener('click', function () {
+          if (!imFile) return;
+          imConfirmBackdrop.classList.remove('hidden');
+        });
+        $('imConfirmCancel').addEventListener('click', function () { imConfirmBackdrop.classList.add('hidden'); });
+        imConfirmBackdrop.addEventListener('click', function (e) { if (e.target === imConfirmBackdrop) imConfirmBackdrop.classList.add('hidden'); });
+        $('imConfirmOk').addEventListener('click', function () {
+          imConfirmBackdrop.classList.add('hidden');
+          imResetToDrop();
         });
       })();
     </script>
