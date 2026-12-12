@@ -412,6 +412,7 @@
 
           <div class="im-stage" id="imStage">
             <canvas id="imCanvas" width="300" height="150"></canvas>
+            <canvas id="imAdjCanvas" class="hidden" width="300" height="150" aria-hidden="true"></canvas>
             <canvas id="imCutCanvas" class="im-cut-canvas hidden" width="300" height="150"></canvas>
             <div class="im-cut-sel hidden" id="imCutBox">
               <div class="im-cut-grid-v" style="left:33.333%"></div>
@@ -510,7 +511,6 @@
             </div>
           </div>
 
-          <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="imSharpFilter" x="0" y="0" width="100%" height="100%"><feConvolveMatrix id="imSharpKernel" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/></filter></defs></svg>
           <div class="ed-group hidden" id="imPanelAdjust">
             <div class="ed-head">
               <h3>明るさ</h3>
@@ -539,7 +539,6 @@
               <span class="val" id="imAdjSharpVal">0</span>
             </div>
             <input type="range" id="imAdjSharp" min="0" max="100" step="1" value="0" aria-label="シャープ" />
-            <p class="split-empty">色温度とシャープはプレビュー近似です（適用で正確に反映されます）</p>
             <div class="btn-row">
               <button type="button" class="btn-primary" id="imAdjApply" disabled>適用</button>
               <button type="button" id="imAdjReset">調整をリセット</button>

@@ -47,7 +47,7 @@
         // App version, shown at the right end of the tab bar so it
         // is always visible on every tab. Bump this one constant on
         // each release; the label renders as "v" + APP_VERSION.
-        var APP_VERSION = '0.0.5';
+        var APP_VERSION = '0.0.7';
 
         var $ = function (id) { return document.getElementById(id); };
         $('appVersion').textContent = 'v' + APP_VERSION;
@@ -4716,6 +4716,14 @@
         var imAdjBrightVal = $('imAdjBrightVal'), imAdjContrastVal = $('imAdjContrastVal'), imAdjSatVal = $('imAdjSatVal');
         var imAdjTempVal = $('imAdjTempVal'), imAdjSharpVal = $('imAdjSharpVal');
         var imAdjApplyBtn = $('imAdjApply');
+        var imAdjCanvas = $('imAdjCanvas');
+        // Adjust preview: a downscaled copy of imCanvas (long edge
+        // capped) that the SAME pixel routine as the bake runs on,
+        // shown in imAdjCanvas in place of imCanvas. Null = stale;
+        // rebuilt lazily on the next preview render.
+        var imAdjPreviewSrc = null;
+        var imAdjRaf = 0;
+        var IM_ADJ_PREVIEW_MAX = 1024;
 
         var imFile = null, imOutName = 'image_edit.png', imBaseName = 'image';
         var imTool = 'cut';             // 'cut' | 'adjust' | 'text' | 'blur' | 'region'
@@ -4784,7 +4792,7 @@
         });
 
         function imAfterEdit(keepFilterPreview) {
-          if (!keepFilterPreview) { imCanvas.style.filter = ''; }
+          if (!keepFilterPreview) { imCanvas.style.filter = ''; imAdjPreviewSrc = null; }
           imSaveDirty = true;
           imMeta.textContent = (imFile ? imFile.name + ' · ' : '') + imCanvas.width + ' × ' + imCanvas.height + ' px · ' + (imSaveFormat === 'jpeg' ? 'JPEG' : 'PNG') + 'で保存';
           imRenderSel();
@@ -4886,12 +4894,7 @@
         var imToolBtns = { cut: $('imToolCut'), adjust: $('imToolAdjust'), text: $('imToolText'), blur: $('imToolBlur'), region: $('imToolRegion') };
         var imToolPanels = { cut: $('imPanelCut'), adjust: $('imPanelAdjust'), text: $('imPanelText'), blur: $('imPanelBlur'), region: $('imPanelRegion') };
         function imSetTool(name) {
-          var prevTool = imTool;
           imTool = name;
-          // Unapplied adjust preview lives only in the adjust tool:
-          // clear it on the way out, re-apply on the way back in.
-          if (name === 'adjust') imAdjPreview();
-          else if (prevTool === 'adjust') imCanvas.style.filter = '';
           Object.keys(imToolBtns).forEach(function (k) {
             var on = k === name;
             imToolBtns[k].classList.toggle('active', on);
@@ -4900,9 +4903,24 @@
           });
           var isCut = name === 'cut';
           imCutCanvas.classList.toggle('hidden', !isCut);
-          imCanvas.classList.toggle('hidden', isCut);
-          if (isCut && imFile) imCutRenderPreview(true);
-          else imCutRenderBox();
+          if (isCut) {
+            // The cut tool shows its own canvas; the adjust
+            // preview canvas and the main canvas stay hidden.
+            imAdjCanvas.classList.add('hidden');
+            imCanvas.classList.add('hidden');
+            if (imFile) imCutRenderPreview(true);
+            else imCutRenderBox();
+          } else {
+            imCutRenderBox();
+            // Unapplied adjust preview lives only in the adjust
+            // tool: imAdjPreview() shows/hides imAdjCanvas vs
+            // imCanvas; every other tool shows the main canvas.
+            if (name === 'adjust') imAdjPreview();
+            else {
+              imAdjCanvas.classList.add('hidden');
+              imCanvas.classList.remove('hidden');
+            }
+          }
           imRenderSel();
           imRenderTextPrev();
         }
@@ -5460,17 +5478,22 @@
         });
 
         /* ---- adjust (調整): same five sliders and same curve as
-           the video editor. Preview composes the exact same CSS
-           filter as edApplyPreview() from edBrightnessMap() — the
-           shared iPhone-Photos-style gamma mapping (midtones lift,
-           highlights roll off; +500 never blows out to flat
-           white). "適用" bakes the real pixels in the same order
-           the video export uses (eq -> colortemperature ->
-           unsharp): gamma LUT + eq brightness/contrast, then
+           the video editor. Preview and bake run the EXACT same
+           pixel routine (imAdjProcess): the preview applies it
+           to a downscaled copy of the canvas (long edge capped
+           at IM_ADJ_PREVIEW_MAX, so slider drags stay light even
+           on a 12MP photo) and shows that in imAdjCanvas instead
+           of imCanvas; "適用" applies it at full resolution.
+           What you preview is therefore what gets baked — the
+           old CSS-filter preview (brightness/contrast pair,
+           sepia/hue temperature, SVG convolution sharpness)
+           diverged badly from the gamma-LUT bake, especially
+           above brightness +100.
+           The routine itself follows the order the video export
+           uses (eq -> colortemperature -> unsharp): contrast +
+           eq brightness, clamped, then the gamma LUT, then
            saturation, then temperature channel gains, then an
-           unsharp mask. Sharpness previews through an SVG
-           feConvolveMatrix sharpen kernel (approximation; the
-           bake is the real unsharp mask). ---- */
+           unsharp mask. ---- */
         function imAdjValues() {
           return {
             bright: parseInt(imAdjBright.value, 10) || 0,
@@ -5483,50 +5506,11 @@
         function imAdjIsDefault(a) {
           return a.bright === 0 && a.contrast === 0 && a.sat === 0 && a.temp === 0 && a.sharp === 0;
         }
-        function imAdjPreview() {
-          var a = imAdjValues();
-          imAdjBrightVal.textContent = (a.bright > 0 ? '+' : '') + a.bright;
-          imAdjContrastVal.textContent = (a.contrast > 0 ? '+' : '') + a.contrast;
-          imAdjSatVal.textContent = (a.sat > 0 ? '+' : '') + a.sat;
-          imAdjTempVal.textContent = (a.temp > 0 ? '+' : '') + a.temp;
-          imAdjSharpVal.textContent = String(a.sharp);
-          imAdjApplyBtn.disabled = !imFile || imAdjIsDefault(a);
-          if (imTool !== 'adjust') return;
-          if (imAdjIsDefault(a)) { imCanvas.style.filter = ''; return; }
-          var m = edBrightnessMap(a.bright);
-          var parts = [];
-          if (a.bright !== 0) parts.push('brightness(' + m.previewBrightness.toFixed(3) + ')');
-          var cF = (a.bright !== 0 ? m.previewContrast : 1) * (1 + a.contrast / 100);
-          if (Math.abs(cF - 1) > 0.001) parts.push('contrast(' + cF.toFixed(3) + ')');
-          if (a.sat !== 0) parts.push('saturate(' + (1 + a.sat / 100).toFixed(3) + ')');
-          if (a.temp > 0) parts.push('sepia(' + (a.temp / 100 * 0.45).toFixed(3) + ')');
-          else if (a.temp < 0) parts.push('hue-rotate(' + (a.temp * 0.12).toFixed(1) + 'deg) saturate(' + (1 + a.temp / 400).toFixed(3) + ')');
-          if (a.sharp > 0) {
-            var k = (a.sharp / 100 * 0.55).toFixed(3);
-            var c = (1 + 4 * a.sharp / 100 * 0.55).toFixed(3);
-            $('imSharpKernel').setAttribute('kernelMatrix',
-              '0 ' + (-k) + ' 0 ' + (-k) + ' ' + c + ' ' + (-k) + ' 0 ' + (-k) + ' 0');
-            parts.push('url("#imSharpFilter")');
-          }
-          imCanvas.style.filter = parts.join(' ');
-        }
-        function imAdjResetSliders() {
-          imAdjBright.value = '0'; imAdjContrast.value = '0'; imAdjSat.value = '0';
-          imAdjTemp.value = '0'; imAdjSharp.value = '0';
-          imAdjPreview();
-        }
-        [imAdjBright, imAdjContrast, imAdjSat, imAdjTemp, imAdjSharp].forEach(function (el) {
-          el.addEventListener('input', imAdjPreview);
-        });
-        $('imAdjReset').addEventListener('click', function () {
-          imAdjResetSliders();
-          imCanvas.style.filter = '';
-        });
         // Kelvin -> RGB (Tanner Helland approximation), used as
         // per-channel gains relative to 6500K — the same target
         // temperature the video export feeds to FFmpeg's
         // colortemperature (6500 - temp * 27). Gains are softened
-        // (pow 0.65) so the bake tracks the sepia/hue preview.
+        // (pow 0.65).
         function imKelvinRGB(k) {
           var t = k / 100, r, g, b;
           r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
@@ -5536,38 +5520,38 @@
           function cl(v) { return Math.min(255, Math.max(0, v)); }
           return [cl(r), cl(g), cl(b)];
         }
-        imAdjApplyBtn.addEventListener('click', function () {
-          if (!imFile) return;
-          var a = imAdjValues();
-          if (imAdjIsDefault(a)) return;
-          imPushUndo();
-          var W = imCanvas.width, H = imCanvas.height;
-          var img = imCtx.getImageData(0, 0, W, H);
+        // THE adjustment routine, shared by preview and bake.
+        // Mutates img (ImageData) in place and returns it.
+        function imAdjProcess(img, a) {
+          var W = img.width, H = img.height;
           var d = img.data;
-          // eq stage as a per-channel LUT in FFmpeg eq's own
-          // order: contrast around mid-grey + eq brightness
-          // offset first, clamped, then the gamma pow from the
-          // shared brightness map (gamma first would clip
-          // midtones to white at high brightness).
+          // eq stage as a per-channel LUT, in FFmpeg eq's own
+          // order (mirroring edEqStrFor()): contrast around
+          // mid-grey + eq brightness offset, clamped to 0..255,
+          // then gamma (from the shared brightness map). Gamma
+          // must come LAST: applied first it lifts midtones so
+          // far that the brightness offset then clips them to
+          // flat white (at +500 every input >= 55 became 255).
           var bm = edBrightnessMap(a.bright);
           var lut = new Uint8ClampedArray(256);
           var cF = 1 + a.contrast / 100;
-          for (var i = 0; i < 256; i++) {
-            var xv = (i / 255 - 0.5) * cF + 0.5 +
-              (a.bright !== 0 ? bm.eqBrightness : 0);
-            xv = Math.min(1, Math.max(0, xv));
-            lut[i] = a.bright !== 0 ? 255 * Math.pow(xv, 1 / bm.gamma) : xv * 255;
+          var i, ch, px;
+          for (i = 0; i < 256; i++) {
+            var v = (i - 127.5) * cF + 127.5 +
+              (a.bright !== 0 ? bm.eqBrightness * 255 : 0);
+            v = Math.min(255, Math.max(0, v));
+            lut[i] = a.bright !== 0 ? 255 * Math.pow(v / 255, 1 / bm.gamma) : v;
           }
           var satF = 1 + a.sat / 100;
           var gains = [1, 1, 1];
           if (a.temp !== 0) {
             var target = imKelvinRGB(6500 - a.temp * 27);
             var base = imKelvinRGB(6500);
-            for (var ch = 0; ch < 3; ch++) {
+            for (ch = 0; ch < 3; ch++) {
               gains[ch] = Math.pow(Math.max(0.05, target[ch]) / Math.max(0.05, base[ch]), 0.65);
             }
           }
-          for (var px = 0; px < d.length; px += 4) {
+          for (px = 0; px < d.length; px += 4) {
             var r = lut[d[px]], g = lut[d[px + 1]], b = lut[d[px + 2]];
             if (a.sat !== 0) {
               var luma = 0.299 * r + 0.587 * g + 0.114 * b;
@@ -5581,49 +5565,148 @@
             // Unsharp mask, amount = sharp/100 * 1.5 like the
             // video export's unsharp=5:5:amount. Blur is a
             // separable 5-tap box blur (radius 2, edge-clamped),
-            // run through a 5-row ring buffer of horizontally
-            // blurred rows so a large photo never needs a
-            // full-frame float buffer.
+            // computed with sliding-window sums over a 5-row
+            // ring buffer of horizontally-blurred rows — no
+            // full-frame copy, so a 12MP photo needs kilobytes
+            // here instead of ~293MB of Float32Array, and the
+            // preview-size pass stays fast enough for slider
+            // drags. Each row is blurred ahead of the output
+            // row, while its pixels are still original, and the
+            // sliding sums are exact integers, so the result is
+            // byte-identical to the direct 5-tap formulation.
             var amount = a.sharp / 100 * 1.5;
-            var src = new Uint8ClampedArray(d);
-            var x, y, k, idx, sum;
             var ring = [];
-            for (k = 0; k < 5; k++) ring.push(new Float32Array(W * 3));
-            var hRow = function (sy) {
-              var row = ring[sy % 5];
-              for (x = 0; x < W; x++) {
-                for (ch = 0; ch < 3; ch++) {
-                  sum = 0;
-                  for (k = -2; k <= 2; k++) {
-                    var xx = Math.min(W - 1, Math.max(0, x + k));
-                    sum += src[(sy * W + xx) * 4 + ch];
-                  }
-                  row[x * 3 + ch] = sum / 5;
-                }
+            for (var ri = 0; ri < 5; ri++) ring.push(new Float32Array(W * 3));
+            var colSum = new Float64Array(W * 3);
+            var nextRow = 0;
+            var blurRow = function (r) {
+              var out = ring[r % 5];
+              var base = r * W * 4;
+              var s0 = 0, s1 = 0, s2 = 0, k, xx, o, x;
+              for (k = -2; k <= 2; k++) {
+                xx = k < 0 ? 0 : (k >= W ? W - 1 : k);
+                o = base + xx * 4;
+                s0 += d[o]; s1 += d[o + 1]; s2 += d[o + 2];
+              }
+              out[0] = s0 / 5; out[1] = s1 / 5; out[2] = s2 / 5;
+              for (x = 1; x < W; x++) {
+                var xo = x - 3; if (xo < 0) xo = 0;
+                var xi = x + 2; if (xi >= W) xi = W - 1;
+                var oo = base + xo * 4, oi = base + xi * 4;
+                s0 += d[oi] - d[oo];
+                s1 += d[oi + 1] - d[oo + 1];
+                s2 += d[oi + 2] - d[oo + 2];
+                var pp = x * 3;
+                out[pp] = s0 / 5; out[pp + 1] = s1 / 5; out[pp + 2] = s2 / 5;
               }
             };
-            var emitRow = function (y0) {
-              for (x = 0; x < W; x++) {
-                idx = (y0 * W + x) * 4;
-                if (src[idx + 3] === 0) continue;
-                for (ch = 0; ch < 3; ch++) {
-                  sum = 0;
-                  for (k = -2; k <= 2; k++) {
-                    var yy = Math.min(H - 1, Math.max(0, y0 + k));
-                    sum += ring[yy % 5][x * 3 + ch];
-                  }
-                  var blurred = sum / 5;
-                  d[idx + ch] = src[idx + ch] + amount * (src[idx + ch] - blurred);
-                }
-              }
-            };
-            for (y = 0; y < H; y++) {
-              hRow(y);
-              if (y >= 2) emitRow(y - 2);
+            var clampY = function (yy) { return yy < 0 ? 0 : (yy >= H ? H - 1 : yy); };
+            var y, x2, i2;
+            var lastInit = Math.min(H - 1, 2);
+            while (nextRow <= lastInit) { blurRow(nextRow); nextRow++; }
+            for (var kk = -2; kk <= 2; kk++) {
+              var primeRow = ring[clampY(kk) % 5];
+              for (i2 = 0; i2 < W * 3; i2++) colSum[i2] += primeRow[i2];
             }
-            if (H >= 2) emitRow(H - 2);
-            emitRow(H - 1);
+            for (y = 0; y < H; y++) {
+              if (y > 0) {
+                var leaveRow = clampY(y - 3), enterRow = clampY(y + 2);
+                // Subtract the leaving row before blurRow() may
+                // overwrite its ring slot with the entering row.
+                var leave = ring[leaveRow % 5];
+                for (i2 = 0; i2 < W * 3; i2++) colSum[i2] -= leave[i2];
+                while (nextRow <= enterRow) { blurRow(nextRow); nextRow++; }
+                var enter = ring[enterRow % 5];
+                for (i2 = 0; i2 < W * 3; i2++) colSum[i2] += enter[i2];
+              }
+              var base2 = y * W * 4;
+              for (x2 = 0; x2 < W; x2++) {
+                var idx = base2 + x2 * 4;
+                if (d[idx + 3] === 0) continue;
+                var pp2 = x2 * 3;
+                d[idx]     = d[idx]     + amount * (d[idx]     - colSum[pp2] / 5);
+                d[idx + 1] = d[idx + 1] + amount * (d[idx + 1] - colSum[pp2 + 1] / 5);
+                d[idx + 2] = d[idx + 2] + amount * (d[idx + 2] - colSum[pp2 + 2] / 5);
+              }
+            }
           }
+          return img;
+        }
+        function imAdjHidePreview() {
+          imAdjCanvas.classList.add('hidden');
+          // In the cut tool the main canvas stays hidden behind
+          // the cut canvas; everywhere else it comes back.
+          if (imTool !== 'cut') imCanvas.classList.remove('hidden');
+        }
+        function imAdjEnsurePreviewSrc() {
+          if (imAdjPreviewSrc) return imAdjPreviewSrc;
+          var W = imCanvas.width, H = imCanvas.height;
+          var scale = Math.min(1, IM_ADJ_PREVIEW_MAX / Math.max(W, H));
+          var w = Math.max(1, Math.round(W * scale));
+          var h = Math.max(1, Math.round(H * scale));
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          var ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(imCanvas, 0, 0, w, h);
+          imAdjPreviewSrc = c;
+          return c;
+        }
+        function imAdjRenderPreview() {
+          if (imTool !== 'adjust' || !imFile) { imAdjHidePreview(); return; }
+          var a = imAdjValues();
+          if (imAdjIsDefault(a)) { imAdjHidePreview(); return; }
+          var src = imAdjEnsurePreviewSrc();
+          imAdjCanvas.width = src.width;
+          imAdjCanvas.height = src.height;
+          var ctx = imAdjCanvas.getContext('2d');
+          ctx.drawImage(src, 0, 0);
+          var img = ctx.getImageData(0, 0, src.width, src.height);
+          imAdjProcess(img, a);
+          ctx.putImageData(img, 0, 0);
+          imAdjCanvas.classList.remove('hidden');
+          imCanvas.classList.add('hidden');
+        }
+        function imAdjPreview() {
+          var a = imAdjValues();
+          imAdjBrightVal.textContent = (a.bright > 0 ? '+' : '') + a.bright;
+          imAdjContrastVal.textContent = (a.contrast > 0 ? '+' : '') + a.contrast;
+          imAdjSatVal.textContent = (a.sat > 0 ? '+' : '') + a.sat;
+          imAdjTempVal.textContent = (a.temp > 0 ? '+' : '') + a.temp;
+          imAdjSharpVal.textContent = String(a.sharp);
+          imAdjApplyBtn.disabled = !imFile || imAdjIsDefault(a);
+          if (imTool !== 'adjust' || !imFile || imAdjIsDefault(a)) { imAdjHidePreview(); return; }
+          // Until the first preview frame lands, keep the main
+          // canvas up so the stage does not collapse for a frame
+          // when entering the tool from 切り取り.
+          if (imAdjCanvas.classList.contains('hidden')) imCanvas.classList.remove('hidden');
+          // Throttle slider drags to one render per frame; the
+          // render reads the latest slider values when it fires.
+          if (imAdjRaf) return;
+          imAdjRaf = requestAnimationFrame(function () {
+            imAdjRaf = 0;
+            imAdjRenderPreview();
+          });
+        }
+        function imAdjResetSliders() {
+          imAdjBright.value = '0'; imAdjContrast.value = '0'; imAdjSat.value = '0';
+          imAdjTemp.value = '0'; imAdjSharp.value = '0';
+          imAdjPreview();
+        }
+        [imAdjBright, imAdjContrast, imAdjSat, imAdjTemp, imAdjSharp].forEach(function (el) {
+          el.addEventListener('input', imAdjPreview);
+        });
+        $('imAdjReset').addEventListener('click', function () {
+          imAdjResetSliders();
+        });
+        imAdjApplyBtn.addEventListener('click', function () {
+          if (!imFile) return;
+          var a = imAdjValues();
+          if (imAdjIsDefault(a)) return;
+          imPushUndo();
+          var img = imCtx.getImageData(0, 0, imCanvas.width, imCanvas.height);
+          imAdjProcess(img, a);
           imCtx.putImageData(img, 0, 0);
           imAdjResetSliders();
           imAfterEdit(false);
@@ -5741,6 +5824,8 @@
           imPanel.classList.add('hidden');
           imDrop.classList.remove('hidden');
           imCanvas.classList.remove('hidden');
+          imAdjCanvas.classList.add('hidden');
+          imAdjPreviewSrc = null;
           imCutCanvas.classList.add('hidden');
           imCutBox.classList.add('hidden');
           imAdjResetSliders();
