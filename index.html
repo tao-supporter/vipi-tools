@@ -381,10 +381,10 @@
         <header class="hero">
           <p class="brand-sub">IMAGE EDITOR</p>
           <h1>画像編集</h1>
-          <p class="lead">画像をアップロードして、トリミング・文字入れ・ぼかし・モザイクができます。保存は <strong>PNG（無劣化）</strong>／JPEG から選べます。</p>
+          <p class="lead">画像をアップロードして、切り取り・調整・文字入れ・ぼかし・モザイクができます。保存は <strong>PNG（無劣化）</strong>／JPEG から選べます。</p>
           <ol class="steps">
             <li><span class="n">1</span>Select</li><li class="arr">→</li>
-            <li><span class="n">2</span>Crop</li><li class="arr">→</li>
+            <li><span class="n">2</span>Edit</li><li class="arr">→</li>
             <li><span class="n">3</span>Effects</li><li class="arr">→</li>
             <li><span class="n">4</span>Save</li>
           </ol>
@@ -443,13 +443,13 @@
           <p class="im-meta" id="imMeta"></p>
 
           <div class="ed-toolbar">
-            <button type="button" class="tool-btn" id="imToolCrop" aria-pressed="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5V6a2 2 0 0 0 2 2h9.5"/><path d="M2.5 6H6a2 2 0 0 1 2 2v9.5"/><path d="M18 21.5V18a2 2 0 0 0-2-2H6.5"/><path d="M21.5 18H18a2 2 0 0 1-2-2V6.5"/></svg>
-              トリミング
-            </button>
             <button type="button" class="tool-btn" id="imToolCut" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v3A1.5 1.5 0 0 0 6.5 8H20"/><path d="M3.5 6.5h3A1.5 1.5 0 0 1 8 8v12"/><path d="M19 20.5v-3A1.5 1.5 0 0 0 17.5 16H4"/><path d="M20.5 17.5h-3A1.5 1.5 0 0 1 16 16V4"/><path d="M14.5 3.2a5 5 0 0 1 3.3 3.3" stroke-dasharray="2 2"/></svg>
               切り取り
+            </button>
+            <button type="button" class="tool-btn" id="imToolAdjust" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg>
+              調整
             </button>
             <button type="button" class="tool-btn" id="imToolText" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5V4h14v1.5"/><path d="M12 4v16"/><path d="M9 20h6"/></svg>
@@ -463,16 +463,6 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
               モザイク
             </button>
-          </div>
-
-          <div class="ed-group hidden" id="imPanelCrop">
-            <div class="ed-head"><h3>トリミング</h3></div>
-            <p class="split-empty" style="margin-top:2px">画像の上をドラッグして範囲を選び、隅や辺の丸をドラッグで調整できます。</p>
-            <p class="ed-seg-target" id="imCropInfo" style="margin-top:8px"></p>
-            <div class="btn-row">
-              <button type="button" class="btn-primary" id="imCropApply" disabled>切り取る</button>
-              <button type="button" id="imCropClear">選択をクリア</button>
-            </div>
           </div>
 
           <div class="ed-group hidden" id="imPanelCut">
@@ -517,6 +507,42 @@
             <div class="btn-row">
               <button type="button" class="btn-primary" id="imCutApply">適用</button>
               <button type="button" id="imCutReset">リセット</button>
+            </div>
+          </div>
+
+          <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="imSharpFilter" x="0" y="0" width="100%" height="100%"><feConvolveMatrix id="imSharpKernel" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/></filter></defs></svg>
+          <div class="ed-group hidden" id="imPanelAdjust">
+            <div class="ed-head">
+              <h3>明るさ</h3>
+              <span class="val" id="imAdjBrightVal">0</span>
+            </div>
+            <input type="range" id="imAdjBright" min="-100" max="500" step="1" value="0" aria-label="明るさ" />
+            <div class="ed-lab" aria-hidden="true"><span>-100</span><span>0</span><span>+500</span></div>
+            <div class="ed-head" style="margin-top:12px">
+              <h3>コントラスト</h3>
+              <span class="val" id="imAdjContrastVal">0</span>
+            </div>
+            <input type="range" id="imAdjContrast" min="-100" max="100" step="1" value="0" aria-label="コントラスト" />
+            <div class="ed-head" style="margin-top:12px">
+              <h3>彩度</h3>
+              <span class="val" id="imAdjSatVal">0</span>
+            </div>
+            <input type="range" id="imAdjSat" min="-100" max="100" step="1" value="0" aria-label="彩度" />
+            <div class="ed-head" style="margin-top:12px">
+              <h3>色温度</h3>
+              <span class="val" id="imAdjTempVal">0</span>
+            </div>
+            <input type="range" id="imAdjTemp" min="-100" max="100" step="1" value="0" aria-label="色温度" />
+            <div class="ed-lab" aria-hidden="true"><span>寒色</span><span>0</span><span>暖色</span></div>
+            <div class="ed-head" style="margin-top:12px">
+              <h3>シャープ</h3>
+              <span class="val" id="imAdjSharpVal">0</span>
+            </div>
+            <input type="range" id="imAdjSharp" min="0" max="100" step="1" value="0" aria-label="シャープ" />
+            <p class="split-empty">色温度とシャープはプレビュー近似です（適用で正確に反映されます）</p>
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="imAdjApply" disabled>適用</button>
+              <button type="button" id="imAdjReset">調整をリセット</button>
             </div>
           </div>
 
