@@ -47,7 +47,7 @@
         // App version, shown at the right end of the tab bar so it
         // is always visible on every tab. Bump this one constant on
         // each release; the label renders as "v" + APP_VERSION.
-        var APP_VERSION = '0.0.7';
+        var APP_VERSION = '0.0.8';
 
         var $ = function (id) { return document.getElementById(id); };
         $('appVersion').textContent = 'v' + APP_VERSION;
@@ -1013,7 +1013,28 @@
               for (var pi = 0; pi < PROFILES.length; pi++) {
                 if (seg.indexOf('(' + PROFILES[pi] + ')') !== -1 || seg.indexOf('(' + PROFILES[pi] + ' ') !== -1) { profile = PROFILES[pi]; break; }
               }
-              video = { codec: m[2].toLowerCase(), res: res ? res[1] + '×' + res[2] : '', profile: profile };
+              // Color metadata from the pixel-format tuple, e.g.
+              // yuv420p(tv, bt709/unknown/unknown, progressive) or
+              // yuvj420p(pc, bt470bg/unknown/unknown, progressive).
+              // The video editor's export needs it to convert
+              // YUV<->RGB with the source's own matrix/range and
+              // to tag the output the same way (see edAdjColor).
+              var color = { range: '', matrix: '', primaries: '', trc: '' };
+              var cm = /\b(?:yuv\w*|gbrp\w*|rgb\w*|bgr\w*)\(([^)]*)\)/.exec(seg);
+              if (cm) {
+                var toks = cm[1].split(',');
+                for (var ti = 0; ti < toks.length; ti++) {
+                  var tok = toks[ti].trim();
+                  if (tok === 'tv' || tok === 'pc') color.range = tok;
+                  else if (tok.indexOf('/') !== -1) {
+                    var cp = tok.split('/');
+                    if (cp[0] && cp[0] !== 'unknown') color.matrix = cp[0];
+                    if (cp[1] && cp[1] !== 'unknown') color.primaries = cp[1];
+                    if (cp[2] && cp[2] !== 'unknown') color.trc = cp[2];
+                  }
+                }
+              }
+              video = { codec: m[2].toLowerCase(), res: res ? res[1] + '×' + res[2] : '', profile: profile, color: color };
             } else if (m[1] === 'Audio' && !audio) {
               var sr = /(\d+)\s*Hz/.exec(m[4] || '');
               audio = { codec: m[2].toLowerCase(), sr: sr ? sr[1] + ' Hz' : '' };
@@ -3410,30 +3431,25 @@
         }
 
         /* ---- brightness mapping (ONE shared definition) ----
-           The slider (-100..+500) is mapped the way the iPhone
-           Photos app's Brightness behaves: not a flat additive
-           lift, but a gamma / tone-curve lift of the midtones —
-           shadows keep their detail and the whole frame opens
-           up softly. Export (FFmpeg eq) is gamma-led with only a
-           small brightness offset. The preview approximates the
-           SAME gamma lift with a brightness+contrast pair fitted
-           to it (contrast eases off as gamma rises, so highlights
-           roll off instead of clipping like a plain brightness()
-           lift would), driven by these same numbers so preview
-           and export track each other.
-           Up to +100 the curve is EXACTLY the original one
-           (gamma 1.90 / eq brightness 0.10 / preview 1.55 x 0.80),
-           so existing habits carry over. Above +100 an ease-out
-           extension (quick at first, flattening towards the top)
-           takes gamma to at most 3.60 and eq brightness to at
-           most 0.35 at +500 — very bright, but highlights roll
-           off instead of blowing out to flat white. */
+           The video preview's CSS filter composition IS the
+           brightness specification for the whole app (v0.0.8):
+           the image editor's bake and the video export reproduce
+           exactly what the preview shows, instead of each using
+           its own curve (the old gamma-based bake/export washed
+           blacks out to grey and looked nothing like the
+           preview). The slider (-100..+500) maps to a
+           brightness+contrast pair: brightness multiplies, and
+           the paired contrast eases off as brightness rises, so
+           shadows lift while highlights roll off into white.
+           Up to +100 the pair is EXACTLY the original preview
+           one (1.55 x 0.80 at +100), so existing habits carry
+           over. Above +100 an ease-out extension (quick at
+           first, flattening towards the top) takes the pair to
+           3.20 x 0.55 at +500. */
         function edBrightnessMap(v) {
           if (v <= 100) {
             var t = v / 100;
             return {
-              gamma: t >= 0 ? 1 + 0.9 * t : 1 + 0.55 * t,          // eq gamma: 0.45 .. 1.90
-              eqBrightness: t >= 0 ? 0.10 * t : 0.08 * t,          // eq brightness: small only
               previewBrightness: t >= 0 ? 1 + 0.55 * t : 1 + 0.50 * t,
               previewContrast: t >= 0 ? 1 - 0.20 * t : 1 - 0.10 * t
             };
@@ -3441,18 +3457,60 @@
           var u = (v - 100) / 400;              // 0..1 across +100..+500
           var c = 1 - (1 - u) * (1 - u);        // ease-out: fine low, flattening high
           return {
-            gamma: 1.90 + 1.70 * c,             // → 3.60 at +500
-            eqBrightness: 0.10 + 0.25 * c,      // → 0.35 at +500
             previewBrightness: 1.55 + 1.65 * c, // → 3.20 at +500
             previewContrast: 0.80 - 0.25 * c    // → 0.55 at +500
           };
+        }
+        /* ---- brightness+contrast LUT (ONE shared definition) ----
+           The exact composition edApplyPreview() puts on the
+           <video> element, as a 256-entry per-channel table:
+             brightness(previewBrightness)
+               -> contrast(previewContrast * (1 + contrast/100))
+           i.e. the user's contrast slider MULTIPLIES the paired
+           preview contrast (it does not replace it), applied
+           after the brightness multiply, around the CSS pivot
+           0.5, with NO clamp between the two steps (only the
+           final result clamps to 0..255 — that is why midtones
+           reach flat white at high brightness instead of
+           stopping at the contrast ceiling). Two preview
+           details are mirrored so the table matches the CSS
+           string bit for bit: the factors are rounded to the
+           3 decimals the CSS carries, and a combined contrast
+           within 0.001 of 1 is omitted there, so it is 1 here.
+           The table is computed in the normalized 0..1 domain
+           CSS filters use, which also reproduces the preview's
+           rounding at .5 boundaries (brightness +100 maps
+           black to 25, not 26). Reference outputs for inputs
+           [0,30,55,128,200,240]: +100 -> [25,63,94,184,255,255],
+           +300 -> [49,101,143,255,255,255],
+           +500 -> [57,110,154,255,255,255].
+           Consumers: imAdjProcess() (image preview AND bake)
+           uses the table directly; the video export feeds the
+           same factors to FFmpeg lutrgb (see edAdjFiltersFor),
+           whose expression is this same formula. */
+        function brightContrastFactors(bright, contrast) {
+          var m = edBrightnessMap(bright);
+          var pb = bright !== 0 ? Number(m.previewBrightness.toFixed(3)) : 1;
+          var cF = (bright !== 0 ? m.previewContrast : 1) * (1 + contrast / 100);
+          cF = Math.abs(cF - 1) > 0.001 ? Number(cF.toFixed(3)) : 1;
+          return { brightness: pb, contrast: cF };
+        }
+        function brightContrastLUT(bright, contrast) {
+          var f = brightContrastFactors(bright, contrast);
+          var lut = new Uint8ClampedArray(256);
+          for (var i = 0; i < 256; i++) {
+            // Uint8ClampedArray assignment clamps and rounds.
+            lut[i] = (((i / 255) * f.brightness - 0.5) * f.contrast + 0.5) * 255;
+          }
+          return lut;
         }
         /* ---- 調整 (adjust): brightness / contrast / saturation /
            temperature / sharpness. Preview composes ONE CSS filter
            from the brightness map (unchanged) × contrast × saturate,
            plus a sepia/hue approximation for temperature; sharpness
-           is export-only. Export maps them to eq (gamma/brightness/
-           contrast/saturation) + colortemperature + unsharp. ---- */
+           is export-only. Export reproduces brightness+contrast
+           with the shared LUT via lutrgb, then saturation (eq),
+           colortemperature and unsharp as before. ---- */
         function edAdjValues() {
           // Adjustment of the SELECTED segment (panels edit only it).
           var s = edSegSetting(edSelIdx());
@@ -4273,7 +4331,8 @@
            sheet; export starts only from 書き出し開始. Settings
            live in edSettings for the whole session (kept between
            sheet opens). Filter order in the encode path is
-           per-segment: trim/atrim -> that segment's eq /
+           per-segment: trim/atrim -> that segment's adjustment
+           (lutrgb brightness+contrast LUT, eq saturation) /
            colortemperature / unsharp -> scale -> setpts
            (its speed) / atempo (its speed), then concat, then
            the export-wide fps once (behind settb=AVTB). Audio is
@@ -4303,13 +4362,110 @@
           }
           return out;
         }
-        function edEqStrFor(s) {
-          var bm = edBrightnessMap(s.bright);
+        // Color conversion parameters for the RGB round-trip,
+        // derived from the source's probed color metadata so
+        // the LUT runs on the same RGB values the preview
+        // shows and the output is tagged the way its YUV
+        // values were encoded. Without this, swscale converts
+        // back with the bt601 matrix and drops the tag, and a
+        // player assuming bt709 (the usual untagged-HD rule)
+        // shifts hues by up to ~28 levels. Untagged sources
+        // follow that same browser rule: bt709 for HD,
+        // bt601 below. Primaries/TRC pass through untouched
+        // (swscale converts matrix/range only, as the old
+        // in-YUV eq path also preserved them).
+        function edAdjColor(info) {
+          var c = (info && info.video && info.video.color) || {};
+          var res = (info && info.video && info.video.res) || '';
+          var rm = /(\d+)×(\d+)/.exec(res);
+          // The preview element knows the real dimensions even
+          // when the probe log did not yield a resolution.
+          var vw = (typeof edVideo !== 'undefined' && edVideo.videoWidth) || (rm ? +rm[1] : 0);
+          var vh = (typeof edVideo !== 'undefined' && edVideo.videoHeight) || (rm ? +rm[2] : 0);
+          var hd = (vw || vh) ? (vw >= 1280 || vh >= 720) : true;
+          var scaleMatrix, tagMatrix;
+          switch (c.matrix) {
+            case 'bt709': scaleMatrix = 'bt709'; tagMatrix = 'bt709'; break;
+            case 'bt470bg': case 'smpte170m':
+              scaleMatrix = 'bt601'; tagMatrix = c.matrix; break;
+            case 'bt2020nc': case 'bt2020_ncl':
+              scaleMatrix = 'bt2020'; tagMatrix = 'bt2020nc'; break;
+            case 'smpte240m': scaleMatrix = 'smpte240m'; tagMatrix = 'smpte240m'; break;
+            case 'fcc': scaleMatrix = 'fcc'; tagMatrix = 'fcc'; break;
+            default:
+              if (hd) { scaleMatrix = 'bt709'; tagMatrix = 'bt709'; }
+              else { scaleMatrix = 'bt601'; tagMatrix = 'smpte170m'; }
+          }
+          var PRIMARIES = ['bt709', 'bt470m', 'bt470bg', 'smpte170m', 'smpte240m',
+            'film', 'bt2020', 'smpte428', 'smpte431', 'smpte432'];
+          var TRCS = ['bt709', 'bt470m', 'bt470bg', 'smpte170m', 'smpte240m', 'linear',
+            'log100', 'log316', 'iec61966-2-4', 'bt1361e', 'iec61966-2-1',
+            'bt2020-10', 'bt2020-12', 'smpte2084', 'smpte428', 'arib-std-b67'];
+          return {
+            range: c.range === 'pc' ? 'pc' : 'tv',
+            scaleMatrix: scaleMatrix,
+            tagMatrix: tagMatrix,
+            primaries: PRIMARIES.indexOf(c.primaries) !== -1 ? c.primaries
+              : (tagMatrix === 'bt709' && !c.matrix ? 'bt709' : ''),
+            trc: TRCS.indexOf(c.trc) !== -1 ? c.trc
+              : (tagMatrix === 'bt709' && !c.matrix ? 'bt709' : '')
+          };
+        }
+        // Adjustment filters for one segment, in preview order:
+        // brightness+contrast first (the shared LUT, via lutrgb
+        // in RGB so it matches the CSS preview per channel),
+        // then saturation. The lutrgb expression is the LUT
+        // formula itself — normalized domain, pivot 0.5, no
+        // intermediate clamp — so FFmpeg builds the identical
+        // 256-entry table brightContrastLUT() builds; the +0.5
+        // before clip() turns lutrgb's truncation into the
+        // same rounding. Converting back to yuv420p right
+        // after keeps saturation / colortemperature / unsharp
+        // operating in YUV exactly as they did before v0.0.8.
+        // Saturation alone (no brightness/contrast) skips the
+        // RGB round-trip entirely. The scale flags matter: the
+        // bundled core's default swscale YUV->RGB conversion
+        // lands ~2 levels low (a displayed 128 becomes 126,
+        // which the LUT then amplifies), while
+        // accurate_rnd+full_chroma_int converts exactly
+        // (verified against the pinned Wasm core).
+        function edAdjUsesLUT(s) {
+          if (s.bright === 0 && s.contrast === 0) return false;
+          var f = brightContrastFactors(s.bright, s.contrast);
+          return f.brightness !== 1 || f.contrast !== 1;
+        }
+        // Output color tag for a segment that went through the
+        // RGB round-trip. This must run AFTER colortemperature
+        // (which drops color metadata) — the export loop
+        // appends it at the end of the segment chain.
+        function edColorTagFilter(color) {
+          var col = color || edAdjColor(null);
+          var tag = 'setparams=range=tv:colorspace=' + col.tagMatrix;
+          if (col.primaries) tag += ':color_primaries=' + col.primaries;
+          if (col.trc) tag += ':color_trc=' + col.trc;
+          return tag;
+        }
+        function edAdjFiltersFor(s, color) {
           var parts = [];
-          if (s.bright !== 0) { parts.push('gamma=' + bm.gamma.toFixed(3)); parts.push('brightness=' + bm.eqBrightness.toFixed(3)); }
-          if (s.contrast !== 0) parts.push('contrast=' + (1 + s.contrast / 100).toFixed(3));
-          if (s.sat !== 0) parts.push('saturation=' + (1 + s.sat / 100).toFixed(3));
-          return parts.length ? 'eq=' + parts.join(':') : null;
+          if (edAdjUsesLUT(s)) {
+            var col = color || edAdjColor(null);
+            var f = brightContrastFactors(s.bright, s.contrast);
+            var expr = 'clip(((val/255*' + f.brightness.toFixed(3) +
+              '-0.5)*' + f.contrast.toFixed(3) + '+0.5)*255+0.5,0,255)';
+            parts.push('scale=in_range=' + col.range + ':out_range=pc' +
+              ':in_color_matrix=' + col.scaleMatrix +
+              ':out_color_matrix=' + col.scaleMatrix +
+              ':flags=accurate_rnd+full_chroma_int');
+            parts.push('format=rgb24');
+            parts.push("lutrgb=r='" + expr + "':g='" + expr + "':b='" + expr + "'");
+            parts.push('scale=in_range=pc:out_range=tv' +
+              ':in_color_matrix=' + col.scaleMatrix +
+              ':out_color_matrix=' + col.scaleMatrix +
+              ':flags=accurate_rnd+full_chroma_int');
+            parts.push('format=yuv420p');
+          }
+          if (s.sat !== 0) parts.push('eq=saturation=' + (1 + s.sat / 100).toFixed(3));
+          return parts;
         }
         function edTempStrFor(s) { return s.temp !== 0 ? 'colortemperature=temperature=' + Math.round(6500 - s.temp * 27) + ':mix=1:pl=1' : null; }
         function edSharpStrFor(s) { return s.sharp > 0 ? 'unsharp=5:5:' + (s.sharp / 100 * 1.5).toFixed(3) + ':5:5:0' : null; }
@@ -4498,14 +4654,16 @@
               }
             } else {
               /* Filter path (per-segment): for each kept ORIGINAL
-                 segment: trim -> its eq / colortemperature /
-                 unsharp -> scale (export-wide) -> setpts by ITS
-                 speed; audio: atrim -> its atempo chain. Then
-                 concat all segments, and apply the export-wide
-                 frame rate ONCE to the concatenated video
-                 (settb=AVTB first, so fps sees a uniform timebase
-                 regardless of the source / per-segment setpts).
-                 No global eq/setpts/atempo. Audio mute drops the
+                 segment: trim -> its adjustment (lutrgb
+                 brightness+contrast LUT, eq saturation) /
+                 colortemperature / unsharp -> scale (export-wide)
+                 -> setpts by ITS speed; audio: atrim -> its
+                 atempo chain. Then concat all segments, and apply
+                 the export-wide frame rate ONCE to the
+                 concatenated video (settb=AVTB first, so fps sees
+                 a uniform timebase regardless of the source /
+                 per-segment setpts). No global adjustment /
+                 setpts / atempo. Audio mute drops the
                  audio side entirely.
                  Statements are joined with ';' and must NEVER
                  end with one: the bundled FFmpeg core (5.1)
@@ -4516,13 +4674,19 @@
                  all-default copy path never builds a graph). */
               hasAudio = hasAudio && edSettings.audio !== 'mute';
               var scF2 = edScaleFilter(info);
+              var adjColor = edAdjColor(info);
               var fcParts = [];
               entries.forEach(function (e, i) {
-                var vChain = [];
-                var eqS = edEqStrFor(e.setting); if (eqS) vChain.push(eqS);
+                var vChain = edAdjFiltersFor(e.setting, adjColor);
                 var tpS = edTempStrFor(e.setting); if (tpS) vChain.push(tpS);
                 var shS = edSharpStrFor(e.setting); if (shS) vChain.push(shS);
                 if (scF2) vChain.push(scF2);
+                // After colortemperature (it drops color
+                // metadata): re-tag segments that went through
+                // the RGB round-trip with the source's color
+                // description, matching how their YUV was
+                // encoded in edAdjFiltersFor.
+                if (edAdjUsesLUT(e.setting)) vChain.push(edColorTagFilter(adjColor));
                 if (e.setting.speed !== 1) vChain.push('setpts=PTS/' + e.setting.speed.toFixed(5));
                 fcParts.push('[0:v]trim=start=' + f3(e.start) + ':end=' + f3(e.end) + ',setpts=PTS-STARTPTS' + (vChain.length ? ',' + vChain.join(',') : '') + '[v' + i + ']');
                 if (hasAudio) {
@@ -5477,21 +5641,20 @@
           imAfterEdit(false);
         });
 
-        /* ---- adjust (調整): same five sliders and same curve as
-           the video editor. Preview and bake run the EXACT same
-           pixel routine (imAdjProcess): the preview applies it
-           to a downscaled copy of the canvas (long edge capped
-           at IM_ADJ_PREVIEW_MAX, so slider drags stay light even
-           on a 12MP photo) and shows that in imAdjCanvas instead
-           of imCanvas; "適用" applies it at full resolution.
-           What you preview is therefore what gets baked — the
-           old CSS-filter preview (brightness/contrast pair,
-           sepia/hue temperature, SVG convolution sharpness)
-           diverged badly from the gamma-LUT bake, especially
-           above brightness +100.
-           The routine itself follows the order the video export
-           uses (eq -> colortemperature -> unsharp): contrast +
-           eq brightness, clamped, then the gamma LUT, then
+        /* ---- adjust (調整): same five sliders as the video
+           editor, and brightness+contrast use the video
+           preview's exact CSS composition (the shared
+           brightContrastLUT). Preview and bake run the EXACT
+           same pixel routine (imAdjProcess): the preview
+           applies it to a downscaled copy of the canvas (long
+           edge capped at IM_ADJ_PREVIEW_MAX, so slider drags
+           stay light even on a 12MP photo) and shows that in
+           imAdjCanvas instead of imCanvas; "適用" applies it
+           at full resolution. What you preview is therefore
+           what gets baked.
+           The routine follows the order the video export uses
+           (lutrgb LUT -> eq saturation -> colortemperature ->
+           unsharp): the brightness+contrast LUT, then
            saturation, then temperature channel gains, then an
            unsharp mask. ---- */
         function imAdjValues() {
@@ -5525,23 +5688,11 @@
         function imAdjProcess(img, a) {
           var W = img.width, H = img.height;
           var d = img.data;
-          // eq stage as a per-channel LUT, in FFmpeg eq's own
-          // order (mirroring edEqStrFor()): contrast around
-          // mid-grey + eq brightness offset, clamped to 0..255,
-          // then gamma (from the shared brightness map). Gamma
-          // must come LAST: applied first it lifts midtones so
-          // far that the brightness offset then clips them to
-          // flat white (at +500 every input >= 55 became 255).
-          var bm = edBrightnessMap(a.bright);
-          var lut = new Uint8ClampedArray(256);
-          var cF = 1 + a.contrast / 100;
-          var i, ch, px;
-          for (i = 0; i < 256; i++) {
-            var v = (i - 127.5) * cF + 127.5 +
-              (a.bright !== 0 ? bm.eqBrightness * 255 : 0);
-            v = Math.min(255, Math.max(0, v));
-            lut[i] = a.bright !== 0 ? 255 * Math.pow(v / 255, 1 / bm.gamma) : v;
-          }
+          // Brightness+contrast as the shared per-channel LUT:
+          // the video preview's CSS brightness() -> contrast()
+          // composition exactly (see brightContrastLUT).
+          var lut = brightContrastLUT(a.bright, a.contrast);
+          var ch, px;
           var satF = 1 + a.sat / 100;
           var gains = [1, 1, 1];
           if (a.temp !== 0) {
